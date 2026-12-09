@@ -1,0 +1,11 @@
+# Environnements Python (propres à chaque machine)
+.venv-mac/
+.venv-windows/
+# Modèles Whisper téléchargés (lourds, retéléchargés automatiquement)
+modeles/
+# Journal d'exécution
+journal.txt
+__pycache__/
+.DS_Store
+# Raccourcis Windows générés par Lancer-Windows.bat
+*.lnk

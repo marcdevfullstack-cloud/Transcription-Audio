@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transcription audio</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --card: #ffffff; --ink: #1d1d1b; --muted: #6b6a66;
+    --line: #e3e1dc; --accent: #2f5bd3; --accent-ink: #ffffff; --soft: #eef2fc;
+    --ok: #1f7a4d; --err: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161615; --card: #1f1f1d; --ink: #ecebe7; --muted: #9c9a94;
+      --line: #33322f; --accent: #7a9bff; --accent-ink: #10131c; --soft: #1e2333;
+      --ok: #5cc28f; --err: #ff8a80;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 20px 60px; }
+  h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 0 0 28px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 24px; margin-bottom: 18px;
+  }
+  .drop {
+    border: 2px dashed var(--line); border-radius: 12px; padding: 36px 20px;
+    text-align: center; cursor: pointer; transition: border-color .15s, background .15s;
+  }
+  .drop:hover, .drop.over { border-color: var(--accent); background: var(--soft); }
+  .drop strong { display: block; font-size: 17px; margin-bottom: 4px; }
+  .drop .muted { color: var(--muted); font-size: 14px; }
+  .file { margin-top: 10px; font-weight: 600; word-break: break-all; }
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 20px; }
+  @media (max-width: 560px) { .opts { grid-template-columns: 1fr; } }
+  label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+  select {
+    width: 100%; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--line);
+    background: var(--card); color: var(--ink); font: inherit;
+  }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  button {
+    font: inherit; font-weight: 600; border-radius: 9px; padding: 11px 18px;
+    border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 20px; }
+  .bar { height: 10px; background: var(--line); border-radius: 99px; overflow: hidden; margin: 12px 0 8px; }
+  .bar > div { height: 100%; width: 0; background: var(--accent); transition: width .4s; }
+  .bar.indet > div { width: 30%; animation: slide 1.2s ease-in-out infinite; }
+  @keyframes slide { 0% { margin-left: -30%; } 100% { margin-left: 100%; } }
+  .stat { display: flex; justify-content: space-between; color: var(--muted); font-size: 14px; gap: 10px; flex-wrap: wrap; }
+  #statusText { font-weight: 600; }
+  .text {
+    white-space: pre-wrap; max-height: 460px; overflow: auto; padding: 16px;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--bg);
+    font-size: 15.5px; line-height: 1.65;
+  }
+  .seg { margin: 0 0 6px; }
+  .ts { color: var(--accent); font-variant-numeric: tabular-nums; font-size: 13px; margin-right: 8px; }
+  .toggle { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); margin-bottom: 10px; }
+  .toggle input { margin: 0; }
+  .ok { color: var(--ok); } .err { color: var(--err); }
+  .hidden { display: none; }
+  footer { color: var(--muted); font-size: 13px; text-align: center; margin-top: 24px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Transcription audio</h1>
+  <p class="sub">Gratuit, sans limite et 100&nbsp;% local&nbsp;: vos fichiers ne quittent pas cet ordinateur.</p>
+
+  <div class="card hidden err" id="offline">
+    L'outil s'est arrêté (page restée inactive). Relancez-le avec l'icône <strong>Transcription Audio</strong>,
+    puis rechargez cette page.
+  </div>
+
+  <section class="card" id="setup">
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choisir un fichier audio">
+      <strong>Glissez un fichier audio ici</strong>
+      <span class="muted">ou cliquez pour le choisir — mp3, m4a, wav, ogg, flac, mp4, mov…</span>
+      <div class="file" id="fileName"></div>
+    </div>
+    <input type="file" id="fileInput" accept="audio/*,video/*,.m4a,.mp3,.wav,.ogg,.opus,.flac,.aac,.wma,.mp4,.mov,.mkv,.webm" hidden>
+
+    <div class="opts">
+      <div>
+        <label for="model">Qualité</label>
+        <select id="model">
+          <option value="base">Rapide (moins précis)</option>
+          <option value="small" selected>Équilibrée (recommandé)</option>
+          <option value="medium">Précise (plus lent)</option>
+        </select>
+        <div class="hint" id="modelHint"></div>
+      </div>
+      <div>
+        <label for="language">Langue de l'audio</label>
+        <select id="language">
+          <option value="fr" selected>Français</option>
+          <option value="auto">Détection automatique</option>
+          <option value="en">Anglais</option>
+          <option value="es">Espagnol</option>
+          <option value="de">Allemand</option>
+          <option value="it">Italien</option>
+          <option value="pt">Portugais</option>
+          <option value="nl">Néerlandais</option>
+          <option value="ar">Arabe</option>
+        </select>
+        <div class="hint">Choisir la langue est plus fiable que la détection automatique.</div>
+      </div>
+    </div>
+
+    <div class="row">
+      <button class="primary" id="go" disabled>Transcrire</button>
+    </div>
+  </section>
+
+  <section class="card hidden" id="progress">
+    <div class="stat"><span id="statusText">Préparation…</span><span id="pct"></span></div>
+    <div class="bar" id="bar"><div></div></div>
+    <div class="stat"><span id="timing"></span><span id="eta"></span></div>
+    <div class="row"><button id="cancel">Annuler</button></div>
+  </section>
+
+  <section class="card hidden" id="result">
+    <div class="toggle">
+      <input type="checkbox" id="showTs"><label for="showTs" style="margin:0;font-weight:400">Afficher les minutages</label>
+    </div>
+    <div class="text" id="text" aria-live="polite"></div>
+    <div class="row" id="actions">
+      <button id="copy">Copier le texte</button>
+      <button id="dlTxt">Télécharger .txt</button>
+      <button id="dlSrt">Télécharger .srt (sous-titres)</button>
+      <button id="again">Nouvelle transcription</button>
+      <span id="copied" class="ok hidden">Copié&nbsp;!</span>
+    </div>
+  </section>
+
+  <footer>Moteur&nbsp;: Whisper (open source), exécuté sur cet ordinateur.</footer>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const hints = {
+  base: "Le plus rapide. Correct pour un audio très clair.",
+  small: "Bon compromis vitesse / précision.",
+  medium: "Meilleure précision, mais nettement plus lent et plus gourmand en mémoire.",
+};
+let file = null, jobId = null, segments = [], timer = null;
+
+// Mémorise les choix d'une fois sur l'autre.
+for (const id of ["model", "language"]) {
+  const saved = localStorage.getItem("tr_" + id);
+  if (saved && [...$(id).options].some(o => o.value === saved)) $(id).value = saved;
+  $(id).addEventListener("change", () => { localStorage.setItem("tr_" + id, $(id).value); showHint(); });
+}
+function showHint() { $("modelHint").textContent = hints[$("model").value]; }
+showHint();
+
+function pick(f) {
+  if (!f) return;
+  file = f;
+  $("fileName").textContent = f.name + "  (" + (f.size / 1048576).toFixed(1) + " Mo)";
+  $("go").disabled = false;
+}
+$("drop").addEventListener("click", () => $("fileInput").click());
+$("drop").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("fileInput").click(); } });
+$("fileInput").addEventListener("change", (e) => pick(e.target.files[0]));
+for (const ev of ["dragenter", "dragover"]) $("drop").addEventListener(ev, (e) => { e.preventDefault(); $("drop").classList.add("over"); });
+for (const ev of ["dragleave", "drop"]) $("drop").addEventListener(ev, (e) => { e.preventDefault(); $("drop").classList.remove("over"); });
+$("drop").addEventListener("drop", (e) => pick(e.dataTransfer.files[0]));
+
+function fmt(t) {
+  t = Math.max(0, Math.round(t));
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0");
+}
+
+function render() {
+  const showTs = $("showTs").checked;
+  const box = $("text");
+  box.textContent = "";
+  if (showTs) {
+    for (const s of segments) {
+      const p = document.createElement("p"); p.className = "seg";
+      const ts = document.createElement("span"); ts.className = "ts"; ts.textContent = fmt(s.start);
+      p.append(ts, document.createTextNode(s.text));
+      box.append(p);
+    }
+  } else {
+    box.textContent = plainText();
+  }
+  box.scrollTop = box.scrollHeight;
+}
+function plainText() {
+  let out = "", last = null;
+  for (const s of segments) {
+    if (out) out += (last !== null && s.start - last > 1.5) ? "\n\n" : " ";
+    out += s.text; last = s.end;
+  }
+  return out;
+}
+$("showTs").addEventListener("change", render);
+
+function setStatus(text, cls) {
+  $("statusText").textContent = text;
+  $("statusText").className = cls || "";
+}
+
+$("go").addEventListener("click", async () => {
+  if (!file) return;
+  segments = [];
+  $("go").disabled = true;
+  $("setup").classList.add("hidden");
+  $("progress").classList.remove("hidden");
+  $("result").classList.remove("hidden");
+  $("actions").classList.add("hidden");
+  $("cancel").disabled = false;
+  $("text").textContent = "";
+  $("bar").classList.add("indet");
+  $("pct").textContent = ""; $("timing").textContent = ""; $("eta").textContent = "";
+  setStatus("Envoi du fichier…");
+
+  const fd = new FormData();
+  fd.append("file", file);
+  fd.append("model", $("model").value);
+  fd.append("language", $("language").value);
+  try {
+    const r = await fetch("/api/transcribe", { method: "POST", body: fd });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || "Erreur");
+    jobId = j.id;
+    poll();
+  } catch (e) {
+    finish("Erreur : " + e.message, "err");
+  }
+});
+
+async function poll() {
+  clearTimeout(timer);
+  let j;
+  try {
+    const r = await fetch(`/api/status/${jobId}?since=${segments.length}`);
+    j = await r.json();
+  } catch (e) {
+    return finish("Le serveur ne répond plus. La fenêtre du lanceur a-t-elle été fermée ?", "err");
+  }
+  if (j.segments && j.segments.length) { segments.push(...j.segments); render(); }
+
+  if (j.status === "attente") setStatus("En attente…");
+  else if (j.status === "chargement")
+    setStatus(j.downloading
+      ? "Téléchargement du modèle (une seule fois, quelques minutes)…"
+      : "Chargement du modèle…");
+  else if (j.status === "transcription") {
+    $("bar").classList.remove("indet");
+    const p = j.progress || 0;
+    $("bar").firstElementChild.style.width = (p * 100).toFixed(1) + "%";
+    $("pct").textContent = Math.floor(p * 100) + " %";
+    setStatus("Transcription en cours…");
+    if (j.duration) $("timing").textContent = `Audio : ${fmt(j.duration)} · écoulé : ${fmt(j.elapsed || 0)}`;
+    if (p > 0.03 && j.elapsed) $("eta").textContent = "Reste environ " + fmt(j.elapsed * (1 - p) / p);
+  }
+
+  if (j.status === "termine") {
+    $("bar").classList.remove("indet");
+    $("bar").firstElementChild.style.width = "100%";
+    $("pct").textContent = "100 %";
+    $("eta").textContent = "";
+    if (j.duration) $("timing").textContent = `Audio : ${fmt(j.duration)} · transcrit en ${fmt(j.elapsed || 0)}`;
+    return finish(segments.length ? "Terminé" : "Terminé — aucune parole détectée", "ok");
+  }
+  if (j.status === "annule") return finish("Annulé", "");
+  if (j.status === "erreur" || j.error) return finish("Erreur : " + (j.error || "inconnue"), "err");
+  timer = setTimeout(poll, 1000);
+}
+
+function finish(msg, cls) {
+  setStatus(msg, cls);
+  $("bar").classList.remove("indet");
+  $("cancel").disabled = true;
+  $("actions").classList.remove("hidden");
+  const has = segments.length > 0;
+  for (const id of ["copy", "dlTxt", "dlSrt"]) $(id).disabled = !has || !jobId;
+  render();
+}
+
+$("cancel").addEventListener("click", async () => {
+  $("cancel").disabled = true;
+  setStatus("Annulation…");
+  if (jobId) await fetch(`/api/cancel/${jobId}`, { method: "POST" });
+});
+
+$("copy").addEventListener("click", async () => {
+  const txt = plainText();
+  try { await navigator.clipboard.writeText(txt); }
+  catch { const t = document.createElement("textarea"); t.value = txt; document.body.append(t); t.select(); document.execCommand("copy"); t.remove(); }
+  $("copied").classList.remove("hidden");
+  setTimeout(() => $("copied").classList.add("hidden"), 1500);
+});
+// Signale au serveur que la page est ouverte (sinon il s'arrête seul au bout de quelques minutes).
+async function heartbeat() {
+  try {
+    await fetch("/api/ping", { cache: "no-store" });
+    $("offline").classList.add("hidden");
+  } catch {
+    $("offline").classList.remove("hidden");
+  }
+}
+setInterval(heartbeat, 15000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) heartbeat(); });
+
+$("dlTxt").addEventListener("click", () => { location.href = `/api/download/${jobId}/txt`; });
+$("dlSrt").addEventListener("click", () => { location.href = `/api/download/${jobId}/srt`; });
+$("again").addEventListener("click", () => {
+  clearTimeout(timer);
+  jobId = null; segments = []; file = null;
+  $("fileInput").value = ""; $("fileName").textContent = "";
+  $("go").disabled = true;
+  $("progress").classList.add("hidden");
+  $("result").classList.add("hidden");
+  $("setup").classList.remove("hidden");
+});
+</script>
+</body>
+</html>

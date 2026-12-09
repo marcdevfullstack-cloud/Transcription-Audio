@@ -1,0 +1,63 @@
+TRANSCRIPTION AUDIO — gratuit, illimité, 100 % local
+=====================================================
+
+Moteur : Whisper (open source). Vos fichiers audio ne quittent jamais l'ordinateur.
+
+
+SUR LE MAC
+----------
+Double-cliquez sur l'app « Transcription Audio ».
+La page s'ouvre directement dans le navigateur, sans fenêtre Terminal.
+
+Astuce : glissez l'app dans le Dock pour l'avoir toujours sous la main
+(gardez-la dans ce dossier : le Dock garde juste un raccourci).
+
+Si macOS refuse de l'ouvrir : clic droit sur l'app > Ouvrir > Ouvrir.
+
+
+SUR LE PC WINDOWS (HP)
+----------------------
+1. Copiez tout ce dossier sur le PC (clé USB, Google Drive, etc.).
+   Le dossier caché « .venv-mac » et l'app Mac ne servent qu'au Mac : inutile de les copier.
+   Le dossier « modeles » peut être copié : il évite de retélécharger les modèles.
+
+2. Installez Python (une seule fois) : https://www.python.org/downloads/
+   IMPORTANT : pendant l'installation, cochez « Add python.exe to PATH ».
+
+3. La première fois seulement, double-cliquez sur « Lancer-Windows.bat ».
+   L'installation prend quelques minutes (connexion Internet requise), puis
+   un raccourci « Transcription Audio » est créé sur le bureau.
+
+   Si Windows affiche « Windows a protégé votre ordinateur » :
+   cliquez sur « Informations complémentaires » puis « Exécuter quand même ».
+
+4. Ensuite : double-cliquez sur le raccourci « Transcription Audio » du bureau.
+   La page s'ouvre directement, sans fenêtre noire.
+
+
+ARRÊT
+-----
+Rien à faire : quelques minutes après la fermeture de la page, l'outil s'arrête
+tout seul (jamais pendant une transcription).
+
+
+UTILISATION
+-----------
+- Glissez un fichier audio (mp3, m4a, wav, ogg, flac, mp4, mov…).
+- Choisissez la qualité :
+    Rapide     : le plus rapide, pour un audio très clair
+    Équilibrée : recommandé
+    Précise    : meilleur résultat, mais plusieurs fois plus lent
+- Choisissez la langue (plus fiable que la détection automatique).
+- Le texte apparaît au fur et à mesure.
+- Copiez-le ou téléchargez-le en .txt (texte) ou .srt (sous-titres avec minutage).
+
+Chaque qualité est téléchargée la première fois qu'on l'utilise
+(Rapide ≈ 150 Mo, Équilibrée ≈ 500 Mo, Précise ≈ 1,5 Go), puis tout marche hors ligne.
+
+
+EN CAS DE PROBLÈME
+------------------
+- Le fichier « journal.txt » (créé dans ce dossier) contient les messages de l'outil.
+- Mac : « Lancer-Mac.command » lance l'outil avec le Terminal visible.
+- Windows : dans ce dossier, tapez  Lancer-Windows.bat console  dans l'invite de commandes.
