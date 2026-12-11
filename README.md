@@ -8,16 +8,18 @@ Il repose sur [Whisper](https://github.com/openai/whisper), le modèle de reconn
 
 Deux versions au choix :
 
-| | Version web | Version ordinateur |
+| | Version web (NovaTranscription) | Version ordinateur |
 |---|---|---|
 | Appareils | téléphone, tablette, ordinateur | Mac, Windows |
 | Installation | aucune : une page à ouvrir | Python + un lanceur |
 | Où tourne Whisper | dans le navigateur | sur l'ordinateur ([faster-whisper](https://github.com/SYSTRAN/faster-whisper)) |
 | Vitesse | selon l'appareil | la plus rapide |
 
-## Version web (téléphone et ordinateur)
+## Version web : NovaTranscription (téléphone et ordinateur)
 
 **→ [marcdevfullstack-cloud.github.io/Transcription-Audio](https://marcdevfullstack-cloud.github.io/Transcription-Audio/)**
+
+NovaTranscription est une solution **Afrik Novatech** — Solutions numériques.
 
 - Fonctionne dans un navigateur récent : Chrome, Safari, Edge ou Firefox
 - Choix d'un fichier audio ou vidéo, ou **enregistrement direct au micro**

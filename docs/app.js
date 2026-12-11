@@ -155,8 +155,8 @@ function drawWave(analyser) {
   const buf = new Float32Array(analyser.fftSize);
   const bars = Math.max(24, Math.floor(w / 6));
   const grad = ctx.createLinearGradient(0, 0, w * dpr, 0);
-  grad.addColorStop(0, "#7c6cff");
-  grad.addColorStop(1, "#22d3ee");
+  grad.addColorStop(0, "#3b7bff");
+  grad.addColorStop(1, "#ffb627");
   const step = () => {
     analyser.getFloatTimeDomainData(buf);
     let sum = 0;
@@ -226,7 +226,7 @@ function setRecUI(on) {
   $("rec").classList.toggle("recording", on);
   $("rec").setAttribute("aria-label", on ? "Arrêter l'enregistrement" : "Démarrer l'enregistrement");
   $("recIcon").innerHTML = `<use href="#i-${on ? "stop" : "mic"}"/>`;
-  $("recIcon").style.color = on ? "#fff" : "#0a0b12";
+  $("recIcon").style.color = "#fff";
   $("recIdle").classList.toggle("hidden", on);
   $("recLive").classList.toggle("hidden", !on);
 }

@@ -1,13 +1,13 @@
 {
-  "name": "Transcription Audio",
-  "short_name": "Transcription",
-  "description": "Votre voix en texte : transcription audio gratuite et illimitée, directement sur votre appareil.",
+  "name": "NovaTranscription",
+  "short_name": "NovaTranscription",
+  "description": "NovaTranscription par Afrik Novatech : votre voix en texte, gratuitement et sans limite, directement sur votre appareil.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#07080d",
-  "theme_color": "#07080d",
+  "background_color": "#050b1f",
+  "theme_color": "#050b1f",
   "icons": [
     {
       "src": "icon-192.png",
