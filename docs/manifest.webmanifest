@@ -1,16 +1,35 @@
 {
   "name": "Transcription Audio",
   "short_name": "Transcription",
-  "description": "Transcription audio gratuite, directement dans le navigateur. L'audio ne quitte jamais l'appareil.",
+  "description": "Votre voix en texte : transcription audio gratuite et illimitée, directement sur votre appareil.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f6f5f2",
-  "theme_color": "#2f5bd3",
+  "background_color": "#07080d",
+  "theme_color": "#07080d",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "id": "./",
+  "categories": [
+    "productivity",
+    "utilities"
   ]
 }

@@ -1,12 +1,14 @@
-// Interface de la version web : choix / enregistrement de l'audio, décodage,
-// pilotage du worker Whisper, affichage et export du texte.
+// Interface de la version web : enregistrement / choix de l'audio, décodage,
+// pilotage du worker Whisper, affichage, exports et proposition d'installation.
 const $ = (id) => document.getElementById(id);
 const SR = 16000;
 
 // ---------- Capacités de l'appareil ----------
 
 const ua = navigator.userAgent;
-const isMobile = /Android|iPhone|iPad|iPod/i.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua));
+const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua));
+const isAndroid = /Android/i.test(ua);
+const isMobile = isIOS || isAndroid;
 let device = "wasm", f16 = false;
 
 // ?moteur=wasm force le processeur (utile pour comparer ou si la carte graphique pose problème).
@@ -52,32 +54,49 @@ async function cachedModels() {
   return found;
 }
 
+// ---------- Qualité (sélecteur segmenté) ----------
+
+let model = "base";
+const hints = {
+  base: "Le plus rapide. Idéal sur téléphone et pour les longs enregistrements.",
+  small: "Plus précis, mais plus lent. Sur téléphone : appareil récent conseillé.",
+  turbo: "Le plus précis. Ordinateur avec une bonne carte graphique uniquement.",
+};
+
 async function buildModelList() {
   const cached = await cachedModels();
-  const list = [
-    ["base", "Rapide"],
-    ["small", "Équilibrée"],
-  ];
+  const list = [["base", "Rapide"], ["small", "Équilibrée"]];
   if (device === "webgpu" && f16) list.push(["turbo", "Précise"]);
-  const sel = $("model");
-  sel.textContent = "";
-  for (const [v, name] of list) {
-    const o = document.createElement("option");
-    o.value = v;
-    o.textContent = `${name} — ${cached.has(v) ? "déjà téléchargé" : fmtSize(sizeOf(v))}`;
-    sel.append(o);
-  }
   const saved = localStorage.getItem("trw_model");
-  sel.value = saved && list.some(([v]) => v === saved) ? saved : (isMobile ? "base" : "small");
-  showHint();
+  if (!list.some(([v]) => v === model)) model = "base";
+  if (!buildModelList.done) model = saved && list.some(([v]) => v === saved) ? saved : (isMobile ? "base" : "small");
+  buildModelList.done = true;
+
+  const box = $("quality");
+  box.style.setProperty("--n", list.length);
+  box.textContent = "";
+  for (const [v, name] of list) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "seg-btn";
+    b.dataset.value = v;
+    b.setAttribute("role", "radio");
+    b.setAttribute("aria-checked", String(v === model));
+    const s = document.createElement("strong"); s.textContent = name;
+    const m = document.createElement("small"); m.textContent = cached.has(v) ? "✓ prêt" : fmtSize(sizeOf(v));
+    b.append(s, m);
+    b.addEventListener("click", () => selectModel(v));
+    box.append(b);
+  }
+  $("modelHint").textContent = hints[model];
 }
-const hints = {
-  base: "Le plus rapide. Conseillé sur téléphone et pour les longs enregistrements.",
-  small: "Plus précis, mais plus lent. Sur téléphone : appareil récent conseillé.",
-  turbo: "Le plus précis (grand modèle). Ordinateur avec bonne carte graphique uniquement.",
-};
-function showHint() { $("modelHint").textContent = hints[$("model").value] || ""; }
-$("model").addEventListener("change", () => { localStorage.setItem("trw_model", $("model").value); showHint(); });
+
+function selectModel(v) {
+  model = v;
+  localStorage.setItem("trw_model", v);
+  for (const b of $("quality").children) b.setAttribute("aria-checked", String(b.dataset.value === v));
+  $("modelHint").textContent = hints[v];
+}
 
 const savedLang = localStorage.getItem("trw_lang");
 if (savedLang !== null && [...$("language").options].some((o) => o.value === savedLang)) $("language").value = savedLang;
@@ -90,28 +109,75 @@ let file = null;
 function pick(f) {
   if (!f) return;
   file = f;
-  const info = $("fileInfo");
-  info.textContent = `${f.name} (${(f.size / 1048576).toFixed(1).replace(".", ",")} Mo)`;
+  $("fileName").textContent = f.name;
+  $("fileMeta").textContent = (f.size / 1048576).toFixed(1).replace(".", ",") + " Mo";
+  const keep = $("keepRec");
   if (f.fromRecording) {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(f);
-    a.download = f.name;
-    a.textContent = "Garder l'enregistrement";
-    info.append(a);
+    keep.href = URL.createObjectURL(f);
+    keep.download = f.name;
+    keep.classList.remove("hidden");
+  } else {
+    keep.classList.add("hidden");
   }
+  $("fileChip").classList.remove("hidden");
   $("go").disabled = false;
+}
+
+function clearFile() {
+  file = null;
+  $("fileInput").value = "";
+  $("fileChip").classList.add("hidden");
+  $("go").disabled = true;
 }
 
 $("drop").addEventListener("click", () => $("fileInput").click());
 $("fileInput").addEventListener("change", (e) => pick(e.target.files[0]));
+$("clearFile").addEventListener("click", clearFile);
 for (const ev of ["dragenter", "dragover"]) $("drop").addEventListener(ev, (e) => { e.preventDefault(); $("drop").classList.add("over"); });
 for (const ev of ["dragleave", "drop"]) $("drop").addEventListener(ev, (e) => { e.preventDefault(); $("drop").classList.remove("over"); });
 $("drop").addEventListener("drop", (e) => pick(e.dataTransfer.files[0]));
 if (isMobile) $("dropHint").textContent = "Fichiers, mémos vocaux, vidéos…";
+else {
+  document.querySelector("#recIdle .rec-label").textContent = "Cliquez pour enregistrer";
+  document.querySelector("#recLive .rec-sub").textContent = "Cliquez sur le bouton pour arrêter";
+}
 
-// ---------- Enregistrement au micro ----------
+// ---------- Enregistrement au micro (avec visualisation du niveau) ----------
 
-let recorder = null, recStart = 0, recTimer = null;
+let recorder = null, recStart = 0, recTimer = null, recCtx = null, raf = null, levels = [];
+
+function drawWave(analyser) {
+  const canvas = $("wave");
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== w * dpr) { canvas.width = w * dpr; canvas.height = h * dpr; }
+  const ctx = canvas.getContext("2d");
+  const buf = new Float32Array(analyser.fftSize);
+  const bars = Math.max(24, Math.floor(w / 6));
+  const grad = ctx.createLinearGradient(0, 0, w * dpr, 0);
+  grad.addColorStop(0, "#7c6cff");
+  grad.addColorStop(1, "#22d3ee");
+  const step = () => {
+    analyser.getFloatTimeDomainData(buf);
+    let sum = 0;
+    for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+    levels.push(Math.min(1, Math.sqrt(sum / buf.length) * 6));
+    if (levels.length > bars) levels.shift();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = grad;
+    const bw = (w * dpr) / bars;
+    for (let i = 0; i < levels.length; i++) {
+      const v = Math.max(0.04, levels[i]);
+      const bh = v * h * dpr * 0.9;
+      const x = (bars - levels.length + i) * bw;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(x + bw * 0.2, (h * dpr - bh) / 2, bw * 0.6, bh, bw * 0.3) : ctx.rect(x + bw * 0.2, (h * dpr - bh) / 2, bw * 0.6, bh);
+      ctx.fill();
+    }
+    raf = requestAnimationFrame(step);
+  };
+  step();
+}
 
 $("rec").addEventListener("click", async () => {
   if (recorder) return recorder.stop();
@@ -119,7 +185,7 @@ $("rec").addEventListener("click", async () => {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   } catch {
-    $("recHint").textContent = "Accès au micro refusé ou indisponible.";
+    toast("Accès au micro refusé ou indisponible");
     return;
   }
   const chunks = [];
@@ -128,27 +194,42 @@ $("rec").addEventListener("click", async () => {
   recorder.onstop = () => {
     stream.getTracks().forEach((t) => t.stop());
     clearInterval(recTimer);
+    cancelAnimationFrame(raf);
+    if (recCtx) { recCtx.close(); recCtx = null; }
     const type = recorder.mimeType || "audio/webm";
     const ext = type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
     const d = new Date();
-    const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}_${String(d.getHours()).padStart(2, "0")}h${String(d.getMinutes()).padStart(2, "0")}`;
-    const f = new File(chunks, `enregistrement_${stamp}.${ext}`, { type });
+    const p2 = (n) => String(n).padStart(2, "0");
+    const f = new File(chunks, `enregistrement_${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}_${p2(d.getHours())}h${p2(d.getMinutes())}.${ext}`, { type });
     f.fromRecording = true;
     recorder = null;
-    $("rec").classList.remove("recording");
-    $("recTitle").textContent = "Enregistrer avec le micro";
-    $("recHint").textContent = "Parlez, puis appuyez pour arrêter";
+    setRecUI(false);
     pick(f);
   };
   recorder.start(1000);
   recStart = Date.now();
-  $("rec").classList.add("recording");
-  $("recTitle").innerHTML = '<span class="dot"></span>Enregistrement… 0:00';
-  $("recHint").textContent = "Appuyez pour arrêter";
-  recTimer = setInterval(() => {
-    $("recTitle").innerHTML = '<span class="dot"></span>Enregistrement… ' + fmt((Date.now() - recStart) / 1000);
-  }, 500);
+  levels = [];
+  setRecUI(true);
+  $("recTime").textContent = "0:00";
+  recTimer = setInterval(() => { $("recTime").textContent = fmt((Date.now() - recStart) / 1000); }, 250);
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    recCtx = new Ctx();
+    const an = recCtx.createAnalyser();
+    an.fftSize = 1024;
+    recCtx.createMediaStreamSource(stream).connect(an);
+    drawWave(an);
+  } catch {}
 });
+
+function setRecUI(on) {
+  $("rec").classList.toggle("recording", on);
+  $("rec").setAttribute("aria-label", on ? "Arrêter l'enregistrement" : "Démarrer l'enregistrement");
+  $("recIcon").innerHTML = `<use href="#i-${on ? "stop" : "mic"}"/>`;
+  $("recIcon").style.color = on ? "#fff" : "#0a0b12";
+  $("recIdle").classList.toggle("hidden", on);
+  $("recLive").classList.toggle("hidden", !on);
+}
 
 // ---------- Décodage audio (16 kHz mono) ----------
 
@@ -169,28 +250,64 @@ async function decode(f) {
   }
 }
 
+// ---------- Vues ----------
+
+function show(view) {
+  for (const v of ["viewHome", "viewWork", "viewResult"]) $(v).classList.toggle("hidden", v !== view);
+  $("faq").classList.toggle("hidden", view !== "viewHome");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+const RING = 326.73;
+function setRing(p) {
+  const wrap = $("ringWrap");
+  if (p === null) {
+    wrap.classList.add("indet");
+    $("ringBar").style.strokeDashoffset = RING * 0.75;
+    $("pct").textContent = "…";
+    return;
+  }
+  wrap.classList.remove("indet");
+  $("ringBar").style.strokeDashoffset = RING * (1 - p);
+  $("pct").textContent = Math.floor(p * 100) + "%";
+}
+
+const STEPS = ["read", "model", "asr"];
+function setStep(step, label) {
+  const idx = STEPS.indexOf(step);
+  for (const li of document.querySelectorAll(".steps li")) {
+    const i = STEPS.indexOf(li.dataset.step);
+    li.classList.toggle("done", i < idx);
+    li.classList.toggle("active", i === idx);
+  }
+  $("stageLabel").textContent = label;
+}
+
+function setStatus(text, err) {
+  $("statusText").textContent = text;
+  $("statusText").classList.toggle("err", !!err);
+}
+
 // ---------- Worker ----------
 
-let worker = null, workerReady = null;
+let worker = null;
 
 function newWorker() {
   if (worker) worker.terminate();
   worker = new Worker("worker.js", { type: "module" });
-  workerReady = null;
   worker.onmessage = onWorker;
   worker.onerror = (e) => fail("Erreur du moteur de transcription : " + (e.message || "inconnue"));
 }
 
-let segments = [], total = 0, t0 = 0, running = false, wakeLock = null;
+let segments = [], total = 0, t0 = 0, running = false, wakeLock = null, audio = null, modelCached = false;
 
 function onWorker({ data }) {
   if (!running) return;
   switch (data.type) {
     case "download": {
       if (modelCached) break; // lecture depuis le cache : rapide, pas de compteur
-      const p = data.total ? data.loaded / data.total : 0;
-      setBar(p);
-      setStatus("Téléchargement du modèle (une seule fois)…");
+      setRing(data.total ? data.loaded / data.total : 0);
+      setStatus("Téléchargement du modèle — une seule fois");
       $("timing").textContent = `${fmtSize(Math.round(data.loaded / 1e6))} / ${fmtSize(Math.round(data.total / 1e6))}`;
       break;
     }
@@ -198,71 +315,63 @@ function onWorker({ data }) {
       device = "wasm";
       break;
     case "ready":
-      workerReady = data.device;
       startTranscription();
       break;
     case "segments": {
       segments.push(...data.segments);
-      render();
+      $("liveText").textContent = plainText();
+      $("liveText").scrollTop = $("liveText").scrollHeight;
       const p = data.done / data.total;
-      setBar(p);
+      setRing(p);
       const el = (performance.now() - t0) / 1000;
-      $("timing").textContent = `Audio : ${fmt(data.total)} · écoulé : ${fmt(el)}`;
-      if (p > 0 && p < 1) $("eta").textContent = "Reste environ " + fmt(el * (1 - p) / p);
+      $("timing").textContent = `Audio ${fmt(data.total)} · ${fmt(el)} écoulé`;
+      $("eta").textContent = p > 0 && p < 1 ? "≈ " + fmt(el * (1 - p) / p) + " restant" : "";
       break;
     }
-    case "complete": {
-      const el = (performance.now() - t0) / 1000;
-      setBar(1);
-      $("eta").textContent = "";
-      $("timing").textContent = `Audio : ${fmt(total)} · transcrit en ${fmt(el)}`;
-      finish(segments.length ? "Terminé" : "Terminé — aucune parole détectée", "ok");
+    case "complete":
+      complete((performance.now() - t0) / 1000);
       break;
-    }
     case "error":
       fail("Erreur : " + data.message);
       break;
   }
 }
 
-let audio = null, modelCached = false;
-
 $("go").addEventListener("click", async () => {
   if (!file) return;
   running = true;
   segments = [];
-  $("setup").classList.add("hidden");
-  $("progress").classList.remove("hidden");
-  $("result").classList.remove("hidden");
-  $("actions").classList.add("hidden");
-  $("cancel").disabled = false;
-  $("cancelRow").classList.remove("hidden");
+  show("viewWork");
+  $("liveText").textContent = "";
+  $("timing").textContent = $("eta").textContent = "";
   $("keepOpen").classList.remove("hidden");
-  $("text").textContent = "";
-  $("pct").textContent = $("timing").textContent = $("eta").textContent = "";
-  setBar(null);
+  $("cancel").textContent = "Annuler";
+  setStep("read", "Lecture");
+  setRing(null);
+  setStatus("Lecture du fichier audio…");
   keepAwake(true);
 
-  setStatus("Lecture du fichier audio…");
   try {
     audio = await decode(file);
-  } catch (e) {
-    return fail("Ce fichier audio n'a pas pu être lu par le navigateur. Essayez un autre format (mp3, m4a, wav).");
+  } catch {
+    return fail("Ce fichier n'a pas pu être lu par le navigateur. Essayez un autre format (mp3, m4a, wav).");
   }
   total = audio.length / SR;
   if (!running) return;
 
-  modelCached = (await cachedModels()).has($("model").value);
-  setStatus("Chargement du modèle…");
-  setBar(null);
+  modelCached = (await cachedModels()).has(model);
+  setStep("model", "Modèle");
+  setStatus(modelCached ? "Chargement du modèle…" : "Téléchargement du modèle — une seule fois");
+  setRing(null);
   if (!worker) newWorker();
-  worker.postMessage({ type: "load", model: $("model").value, device, f16 });
+  worker.postMessage({ type: "load", model, device, f16 });
 });
 
 function startTranscription() {
+  setStep("asr", "Transcription");
   setStatus("Transcription en cours…");
-  setBar(0);
-  $("timing").textContent = `Audio : ${fmt(total)}`;
+  setRing(0);
+  $("timing").textContent = `Audio ${fmt(total)}`;
   $("eta").textContent = "";
   t0 = performance.now();
   const data = audio;
@@ -271,30 +380,48 @@ function startTranscription() {
 }
 
 $("cancel").addEventListener("click", () => {
-  // Arrête net le calcul ; le modèle reste en cache, le prochain chargement est rapide.
-  newWorker();
-  finish("Annulé", "");
+  if (running) {
+    // Arrête net le calcul ; le modèle reste en cache, le prochain chargement est rapide.
+    newWorker();
+    stop();
+    toast("Transcription annulée");
+  }
+  show("viewHome");
 });
 
-// ---------- Affichage ----------
+function stop() {
+  running = false;
+  keepAwake(false);
+  buildModelList();
+}
+
+function complete(elapsed) {
+  stop();
+  setStatus("Terminé");
+  const words = plainText().split(/\s+/).filter(Boolean).length;
+  $("resultTitle").textContent = segments.length ? "Transcription terminée" : "Aucune parole détectée";
+  $("resultMeta").textContent = `${fmt(total)} d'audio · ${words} mots · en ${fmt(elapsed)}`;
+  for (const id of ["copy", "dlTxt", "dlSrt", "share"]) $(id).disabled = segments.length === 0;
+  render();
+  show("viewResult");
+}
+
+function fail(msg) {
+  if (!running) return;
+  stop();
+  setRing(0);
+  $("pct").textContent = "!";
+  setStatus(msg, true);
+  $("keepOpen").classList.add("hidden");
+  $("cancel").textContent = "Retour";
+}
+
+// ---------- Texte ----------
 
 function fmt(t) {
   t = Math.max(0, Math.round(t));
   const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
   return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0");
-}
-
-function setStatus(text, cls) {
-  $("statusText").textContent = text;
-  $("statusText").className = cls || "";
-}
-
-function setBar(p) {
-  const bar = $("bar");
-  if (p === null) { bar.classList.add("indet"); $("pct").textContent = ""; return; }
-  bar.classList.remove("indet");
-  bar.firstElementChild.style.width = (p * 100).toFixed(1) + "%";
-  $("pct").textContent = Math.floor(p * 100) + " %";
 }
 
 function plainText() {
@@ -323,28 +450,8 @@ function render() {
   } else {
     box.textContent = plainText();
   }
-  box.scrollTop = box.scrollHeight;
 }
 $("showTs").addEventListener("change", render);
-
-function finish(msg, cls) {
-  running = false;
-  keepAwake(false);
-  setStatus(msg, cls);
-  $("bar").classList.remove("indet");
-  $("cancel").disabled = true;
-  $("cancelRow").classList.add("hidden");
-  $("keepOpen").classList.add("hidden");
-  $("actions").classList.remove("hidden");
-  for (const id of ["copy", "dlTxt", "dlSrt", "share"]) $(id).disabled = segments.length === 0;
-  render();
-  buildModelList();
-}
-
-function fail(msg) {
-  if (!running && !$("progress").classList.contains("hidden")) return;
-  finish(msg, "err");
-}
 
 // ---------- Écran allumé pendant le travail (téléphones) ----------
 
@@ -365,12 +472,9 @@ function srtTime(t) {
   const h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000), s = Math.floor((ms % 60000) / 1000);
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")},${String(ms % 1000).padStart(3, "0")}`;
 }
-function toSrt() {
-  return segments.map((s, i) => `${i + 1}\n${srtTime(s.start)} --> ${srtTime(s.end)}\n${s.text}\n`).join("\n");
-}
-function baseName() {
-  return (file && file.name.replace(/\.[^.]+$/, "")) || "transcription";
-}
+const toSrt = () => segments.map((s, i) => `${i + 1}\n${srtTime(s.start)} --> ${srtTime(s.end)}\n${s.text}\n`).join("\n");
+const baseName = () => (file && file.name.replace(/\.[^.]+$/, "")) || "transcription";
+
 function download(content, ext) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([content], { type: "text/plain;charset=utf-8" }));
@@ -379,6 +483,7 @@ function download(content, ext) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  toast(`Fichier .${ext} téléchargé`);
 }
 $("dlTxt").addEventListener("click", () => download(plainText() + "\n", "txt"));
 $("dlSrt").addEventListener("click", () => download(toSrt(), "srt"));
@@ -390,24 +495,100 @@ $("copy").addEventListener("click", async () => {
     const t = document.createElement("textarea");
     t.value = txt; document.body.append(t); t.select(); document.execCommand("copy"); t.remove();
   }
-  $("copied").classList.remove("hidden");
-  setTimeout(() => $("copied").classList.add("hidden"), 1500);
+  toast("Texte copié");
 });
 
 if (navigator.share) {
-  $("share").classList.remove("hidden");
   $("share").addEventListener("click", () => navigator.share({ title: baseName(), text: plainText() }).catch(() => {}));
+} else {
+  $("share").classList.add("hidden");
+  document.querySelector(".actions").style.gridTemplateColumns = "repeat(3, 1fr)";
 }
 
 $("again").addEventListener("click", () => {
-  segments = []; file = null; audio = null;
-  $("fileInput").value = "";
-  $("fileInfo").textContent = "";
-  $("go").disabled = true;
-  $("progress").classList.add("hidden");
-  $("result").classList.add("hidden");
-  $("setup").classList.remove("hidden");
+  segments = []; audio = null;
+  clearFile();
+  show("viewHome");
 });
+
+// ---------- Notifications ----------
+
+let toastTimer = null;
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+// ---------- Installation (application web) ----------
+// Android / Chrome / Edge : vrai bouton « Installer » (événement beforeinstallprompt).
+// iPhone / iPad : Apple ne permet pas l'installation automatique, on montre les 3 gestes.
+
+const isStandalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const SNOOZE_MS = 24 * 3600 * 1000; // « Plus tard » : on repropose le lendemain
+let installEvent = null;
+
+const snoozed = () => Date.now() - Number(localStorage.getItem("trw_install_later") || 0) < SNOOZE_MS;
+
+function openSheet() {
+  const manual = !installEvent;
+  const ios = manual && isIOS;
+  $("howtoIOS").classList.toggle("hidden", !ios);
+  $("howtoAndroid").classList.toggle("hidden", !manual || ios);
+  $("sheetPerks").classList.toggle("hidden", manual);
+  $("sheetInstall").classList.toggle("hidden", manual);
+  $("sheetTitle").textContent = manual ? "Ajouter à l'écran d'accueil" : "Installer l'application";
+  $("sheetLater").textContent = manual ? "Plus tard" : "Plus tard";
+  $("sheet").classList.remove("hidden");
+}
+function closeSheet() { $("sheet").classList.add("hidden"); }
+
+$("sheetInstall").addEventListener("click", async () => {
+  if (!installEvent) return;
+  installEvent.prompt();
+  const { outcome } = await installEvent.userChoice;
+  installEvent = null;
+  closeSheet();
+  if (outcome !== "accepted") localStorage.setItem("trw_install_later", Date.now());
+});
+$("sheetLater").addEventListener("click", () => {
+  localStorage.setItem("trw_install_later", Date.now());
+  closeSheet();
+});
+$("sheet").addEventListener("click", (e) => { if (e.target === $("sheet")) closeSheet(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
+$("installBtn").addEventListener("click", openSheet);
+
+function maybePrompt() {
+  if (isStandalone || snoozed() || running || recorder) return;
+  openSheet();
+}
+
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installEvent = e;
+  $("installBtn").classList.remove("hidden");
+  if (!$("sheet").classList.contains("hidden")) openSheet(); // passe du mode manuel au vrai bouton
+  else setTimeout(maybePrompt, 800);
+});
+window.addEventListener("appinstalled", () => {
+  installEvent = null;
+  closeSheet();
+  $("installBtn").classList.add("hidden");
+  toast("Application installée");
+});
+
+function setupInstall() {
+  if (isStandalone) return;
+  // Sur téléphone, on propose dès l'arrivée. Si le navigateur fournit son bouton
+  // (Android/Chrome), la fenêtre l'utilisera ; sinon elle montre les gestes à faire.
+  if (isMobile) {
+    $("installBtn").classList.remove("hidden");
+    setTimeout(maybePrompt, 1200);
+  }
+}
 
 // ---------- Démarrage ----------
 
@@ -435,10 +616,15 @@ async function enableIsolation() {
   if (!("Worker" in window) || !(window.AudioContext || window.webkitAudioContext) || !("WebAssembly" in window)) {
     $("unsupported").textContent = "Ce navigateur est trop ancien pour transcrire. Essayez une version récente de Chrome, Safari, Edge ou Firefox.";
     $("unsupported").classList.remove("hidden");
-    $("setup").classList.add("hidden");
+    $("viewHome").classList.add("hidden");
     return;
   }
-  if (!window.MediaRecorder || !navigator.mediaDevices) $("rec").classList.add("hidden");
+  if (!window.MediaRecorder || !navigator.mediaDevices) {
+    $("rec").classList.add("hidden");
+    $("recIdle").classList.add("hidden");
+    document.querySelector(".or").classList.add("hidden");
+  }
   await detectGPU();
   await buildModelList();
+  setupInstall();
 })();
