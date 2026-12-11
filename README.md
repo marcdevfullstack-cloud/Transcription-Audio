@@ -1,4 +1,6 @@
-# Transcription Audio
+# NovaTranscription — Transcription Audio
+
+*Une solution Afrik Novatech — Solutions numériques.*
 
 Outil de transcription audio **gratuit, illimité et 100 % local**, sur téléphone (Android, iPhone) et sur ordinateur (Mac, Windows).
 
@@ -52,15 +54,15 @@ Prérequis : **Python 3.9 ou plus récent** et une connexion Internet pour la pr
 
 1. Téléchargez le dépôt (**Code → Download ZIP**) et décompressez-le.
 2. Double-cliquez sur **`Lancer-Mac.command`**. Les dépendances s'installent dans le Terminal (quelques minutes, une seule fois).
-3. Ensuite, double-cliquez simplement sur l'app **Transcription Audio**. La page s'ouvre directement dans le navigateur.
+3. Ensuite, double-cliquez simplement sur l'app **NovaTranscription**. La page s'ouvre directement dans le navigateur.
 
-> Si macOS bloque l'ouverture : clic droit sur le fichier → **Ouvrir** → **Ouvrir**.
+> Si macOS bloque l'ouverture (« développeur non identifié ») : **Réglages Système → Confidentialité et sécurité → Ouvrir quand même**.
 
 ### Windows
 
 1. Installez Python depuis [python.org](https://www.python.org/downloads/) en cochant **« Add python.exe to PATH »**.
 2. Téléchargez le dépôt (**Code → Download ZIP**) et décompressez-le.
-3. Double-cliquez sur **`Lancer-Windows.bat`**. Il installe l'outil et crée un raccourci **Transcription Audio** sur le bureau.
+3. Double-cliquez sur **`Lancer-Windows.bat`**. Il installe l'outil et crée un raccourci **NovaTranscription** sur le bureau.
 4. Ensuite, utilisez ce raccourci : la page s'ouvre sans fenêtre de console.
 
 > Si Windows affiche « Windows a protégé votre ordinateur » : **Informations complémentaires** → **Exécuter quand même**.
@@ -84,7 +86,7 @@ L'icône lance un petit serveur local (Flask + waitress) sur `http://127.0.0.1:8
 ```
 ├── server.py              serveur local et transcription (faster-whisper)
 ├── static/index.html      interface web
-├── Transcription Audio.app   lanceur Mac sans terminal
+├── NovaTranscription.app  lanceur Mac sans terminal
 ├── Lancer-Mac.command     installation Mac (et lancement avec Terminal visible)
 ├── Lancer-Windows.bat     installation Windows et création du raccourci
 ├── outils/app-mac.applescript   source de l'app Mac
@@ -98,3 +100,15 @@ L'icône lance un petit serveur local (Flask + waitress) sur `http://127.0.0.1:8
 - **Windows** : dans le dossier de l'outil, lancez `Lancer-Windows.bat console` depuis l'invite de commandes.
 
 Voir aussi [LISEZMOI.txt](LISEZMOI.txt) pour le mode d'emploi détaillé.
+
+## Espace de suivi (Afrik Novatech)
+
+Le dossier [`suivi/`](suivi/) contient l'espace de suivi privé de NovaTranscription : une petite API et un tableau de bord protégé par mot de passe, hébergés sur Cloudflare Workers avec une base D1.
+
+Tableau de bord : https://novatranscription-suivi.marcdevfullstack.workers.dev/tableau (mot de passe requis).
+
+- **Ce qui est compté :** visites, visiteurs uniques, installations, ouvertures en mode app, fenêtre d'installation (affichée, acceptée, refusée) et transcriptions (qualité, durée arrondie).
+- **Pour chaque événement :** le type d'appareil, le navigateur et le pays.
+- **Ce qui n'est jamais collecté :** aucun identifiant, aucun cookie, aucune adresse IP conservée, jamais d'audio ni de texte. Le réglage « Do Not Track » du navigateur est respecté.
+
+Sur iPhone, iOS ne signale pas l'installation elle-même : elle est comptée à la première ouverture de l'app installée.

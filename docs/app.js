@@ -397,6 +397,7 @@ function stop() {
 
 function complete(elapsed) {
   stop();
+  track("transcription_done", { m: model, s: total });
   setStatus("Terminé");
   const words = plainText().split(/\s+/).filter(Boolean).length;
   $("resultTitle").textContent = segments.length ? "Transcription terminée" : "Aucune parole détectée";
@@ -409,6 +410,7 @@ function complete(elapsed) {
 function fail(msg) {
   if (!running) return;
   stop();
+  track("transcription_error", { m: model });
   setRing(0);
   $("pct").textContent = "!";
   setStatus(msg, true);
@@ -540,6 +542,7 @@ function openSheet() {
   $("sheetPerks").classList.toggle("hidden", manual);
   $("sheetInstall").classList.toggle("hidden", manual);
   $("sheetTitle").textContent = manual ? "Ajouter à l'écran d'accueil" : "Installer l'application";
+  if (!manual && !openSheet.tracked) { openSheet.tracked = true; track("install_prompt"); }
   $("sheetLater").textContent = manual ? "Plus tard" : "Plus tard";
   $("sheet").classList.remove("hidden");
 }
@@ -551,9 +554,11 @@ $("sheetInstall").addEventListener("click", async () => {
   const { outcome } = await installEvent.userChoice;
   installEvent = null;
   closeSheet();
+  track(outcome === "accepted" ? "install_accepted" : "install_dismissed");
   if (outcome !== "accepted") localStorage.setItem("trw_install_later", Date.now());
 });
 $("sheetLater").addEventListener("click", () => {
+  if (installEvent) track("install_dismissed");
   localStorage.setItem("trw_install_later", Date.now());
   closeSheet();
 });
@@ -574,6 +579,7 @@ window.addEventListener("beforeinstallprompt", (e) => {
   else setTimeout(maybePrompt, 800);
 });
 window.addEventListener("appinstalled", () => {
+  track("appinstalled");
   installEvent = null;
   closeSheet();
   $("installBtn").classList.add("hidden");
@@ -588,6 +594,37 @@ function setupInstall() {
     $("installBtn").classList.remove("hidden");
     setTimeout(maybePrompt, 1200);
   }
+}
+
+// ---------- Statistiques anonymes (espace de suivi Afrik Novatech) ----------
+// Aucun identifiant, aucun cookie, jamais d'audio ni de texte : seulement le type
+// d'événement, le type d'appareil et de navigateur (le pays est déduit par le serveur).
+const SUIVI_URL = "https://novatranscription-suivi.marcdevfullstack.workers.dev/e"; // espace de suivi Afrik Novatech
+const noTrack = navigator.doNotTrack === "1" || window.doNotTrack === "1" || navigator.globalPrivacyControl === true;
+const browserName = /SamsungBrowser/.test(ua) ? "samsung" : /Edg(e|A|iOS)?\//.test(ua) ? "edge" : /Firefox|FxiOS/.test(ua) ? "firefox" : /Chrome|CriOS/.test(ua) ? "chrome" : /Safari/.test(ua) ? "safari" : "autre";
+const platformName = isAndroid ? "android" : isIOS ? "ios" : "desktop";
+
+function track(t, extra = {}) {
+  if (!SUIVI_URL || noTrack) return;
+  try {
+    fetch(SUIVI_URL, {
+      method: "POST", mode: "cors", credentials: "omit", keepalive: true,
+      body: JSON.stringify({ t, p: platformName, b: browserName, app: isStandalone ? 1 : 0, ...extra }),
+    }).catch(() => {});
+  } catch {}
+}
+
+function trackVisit() {
+  let nouveau = 0, appNouveau = 0;
+  try {
+    nouveau = localStorage.getItem("trw_vu") ? 0 : 1;           // première visite sur cet appareil
+    localStorage.setItem("trw_vu", "1");
+    if (isStandalone) {                                          // première ouverture de l'app installée
+      appNouveau = localStorage.getItem("trw_app_vu") ? 0 : 1;
+      localStorage.setItem("trw_app_vu", "1");
+    }
+  } catch {}
+  track("visit", { nouveau, appNouveau });
 }
 
 // ---------- Démarrage ----------
@@ -627,4 +664,5 @@ async function enableIsolation() {
   await detectGPU();
   await buildModelList();
   setupInstall();
+  trackVisit();
 })();

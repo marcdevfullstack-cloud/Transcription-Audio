@@ -1,4 +1,4 @@
-"""Transcription audio locale et gratuite (Whisper via faster-whisper).
+"""NovaTranscription (Afrik Novatech) : transcription audio locale et gratuite (Whisper via faster-whisper).
 
 Lance un petit serveur sur http://127.0.0.1:8765 et ouvre le navigateur.
 Tout reste sur l'ordinateur : aucun fichier n'est envoyé sur Internet
@@ -178,6 +178,11 @@ def index():
     return send_from_directory(STATIC_DIR, "index.html")
 
 
+@app.get("/static/<path:name>")
+def static_file(name):
+    return send_from_directory(STATIC_DIR, name)
+
+
 @app.post("/api/transcribe")
 def transcribe():
     f = request.files.get("file")
@@ -281,7 +286,7 @@ def main():
         sys.stdout = sys.stderr = log
         logging.basicConfig(stream=log, level=logging.WARNING)
     print("=" * 60)
-    print("  Transcription audio — ouvert dans votre navigateur")
+    print("  NovaTranscription (Afrik Novatech) — ouvert dans votre navigateur")
     print(f"  Adresse : {url}")
     if BACKGROUND:
         print("  Mode arrière-plan : arrêt automatique après fermeture de la page.")

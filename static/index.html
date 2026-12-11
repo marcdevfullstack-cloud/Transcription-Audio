@@ -3,332 +3,761 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Transcription audio</title>
+<title>NovaTranscription — par Afrik Novatech</title>
+<meta name="theme-color" content="#050b1f">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<!-- Styles partagés avec la version web (docs/index.html) -->
 <style>
   :root {
-    --bg: #f6f5f2; --card: #ffffff; --ink: #1d1d1b; --muted: #6b6a66;
-    --line: #e3e1dc; --accent: #2f5bd3; --accent-ink: #ffffff; --soft: #eef2fc;
-    --ok: #1f7a4d; --err: #b3261e;
+    --bg: #050b1f;
+    --surface: rgba(255, 255, 255, .045);
+    --surface-2: rgba(255, 255, 255, .075);
+    --line: rgba(255, 255, 255, .09);
+    --line-2: rgba(255, 255, 255, .16);
+    --ink: #eef0ff;
+    --muted: #a3a9c2;
+    --dim: #6f7591;
+    --a1: #3b7bff;
+    --a2: #ff9a2e;
+    --gold: #ffd257;
+    --teal: #1ec8e0;
+    --grad: linear-gradient(135deg, #4c86ff 0%, #1f4fd6 100%);         /* bleu Afrik */
+    --grad-warm: linear-gradient(135deg, #ff7a1a 0%, #ffb627 100%);   /* orange Novatech */
+    --ok: #34d399;
+    --err: #fb7185;
+    --rec: #ff4d6d;
+    --r-lg: 22px;
+    --r-md: 14px;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #161615; --card: #1f1f1d; --ink: #ecebe7; --muted: #9c9a94;
-      --line: #33322f; --accent: #7a9bff; --accent-ink: #10131c; --soft: #1e2333;
-      --ok: #5cc28f; --err: #ff8a80;
-    }
-  }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { -webkit-text-size-adjust: 100%; background: var(--bg); }
   body {
-    margin: 0; background: var(--bg); color: var(--ink);
-    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    margin: 0; min-height: 100vh; color: var(--ink);
+    font: 16px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
   }
-  main { max-width: 760px; margin: 0 auto; padding: 40px 20px 60px; }
-  h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: -0.01em; }
-  .sub { color: var(--muted); margin: 0 0 28px; }
+  body::after { /* halos lumineux, fixes pendant le défilement */
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background:
+      radial-gradient(700px 420px at 0% -8%, rgba(59, 123, 255, .28), transparent 62%),
+      radial-gradient(560px 420px at 105% 6%, rgba(255, 154, 46, .16), transparent 60%);
+  }
+  body::before { /* trame façon « tech » */
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+    background-size: 32px 32px;
+    mask-image: radial-gradient(ellipse 90% 60% at 50% 0%, #000 30%, transparent 75%);
+    -webkit-mask-image: radial-gradient(ellipse 90% 60% at 50% 0%, #000 30%, transparent 75%);
+  }
+  .wrap { position: relative; z-index: 1; max-width: 620px; margin: 0 auto; padding: 0 18px calc(40px + env(safe-area-inset-bottom)); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--a2); outline-offset: 3px; }
+  .hidden { display: none !important; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  /* ---------- Barre du haut ---------- */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: max(16px, env(safe-area-inset-top)) 0 10px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -.01em; }
+  .logo { width: 38px; height: 38px; border-radius: 11px; display: block; box-shadow: 0 6px 20px -6px rgba(59,123,255,.8); }
+  .brand-txt { display: flex; flex-direction: column; line-height: 1.1; }
+  .brand-name { font-size: 16.5px; font-weight: 800; letter-spacing: -.02em; }
+  .brand-name span { background: var(--grad-warm); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .brand-by { font: 500 11px/1.3 var(--mono); color: var(--dim); letter-spacing: .02em; }
+  .tag {
+    font: 600 10.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase;
+    color: var(--a2); border: 1px solid rgba(255,154,46,.35); padding: 4px 7px; border-radius: 99px;
+  }
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 99px;
+    border: 1px solid var(--line-2); background: var(--surface); font-size: 14px; font-weight: 600;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  }
+  .pill svg { width: 16px; height: 16px; }
+
+  /* ---------- En-tête ---------- */
+  .hero { padding: 22px 2px 22px; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px; font: 600 12px/1 var(--mono);
+    letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+    padding: 7px 11px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface);
+  }
+  .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 rgba(52,211,153,.6); animation: ping 2s infinite; }
+  @keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(52,211,153,.55); } 80%, 100% { box-shadow: 0 0 0 9px rgba(52,211,153,0); } }
+  h1 { font-size: clamp(34px, 9vw, 50px); line-height: 1.04; letter-spacing: -.035em; margin: 16px 0 12px; font-weight: 800; }
+  .grad-text { background: var(--grad-warm); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero p { color: var(--muted); margin: 0; font-size: 16.5px; max-width: 460px; }
+
+  /* ---------- Cartes ---------- */
   .card {
-    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
-    padding: 24px; margin-bottom: 18px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg);
+    padding: 22px; margin-bottom: 14px; position: relative;
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
   }
-  .drop {
-    border: 2px dashed var(--line); border-radius: 12px; padding: 36px 20px;
-    text-align: center; cursor: pointer; transition: border-color .15s, background .15s;
+  .label { font: 600 11.5px/1 var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--dim); margin-bottom: 10px; display: block; }
+
+  /* ---------- Studio : enregistrement ---------- */
+  .studio { text-align: center; padding-top: 30px; }
+  .rec-btn {
+    position: relative; width: 112px; height: 112px; border-radius: 50%; border: 0;
+    background: var(--grad); display: grid; place-items: center; margin: 0 auto;
+    box-shadow: 0 18px 50px -12px rgba(59,123,255,.75), inset 0 1px 0 rgba(255,255,255,.35);
+    transition: transform .2s ease, box-shadow .2s ease, background .3s;
   }
-  .drop:hover, .drop.over { border-color: var(--accent); background: var(--soft); }
-  .drop strong { display: block; font-size: 17px; margin-bottom: 4px; }
-  .drop .muted { color: var(--muted); font-size: 14px; }
-  .file { margin-top: 10px; font-weight: 600; word-break: break-all; }
-  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 20px; }
-  @media (max-width: 560px) { .opts { grid-template-columns: 1fr; } }
-  label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+  .rec-btn:active { transform: scale(.96); }
+  .rec-btn svg { width: 40px; height: 40px; position: relative; z-index: 1; }
+  .rec-btn .halo { position: absolute; inset: -10px; border-radius: 50%; border: 1px solid rgba(59,123,255,.35); }
+  .rec-btn .halo.h2 { inset: -22px; border-color: rgba(255,154,46,.18); }
+  .rec-btn.recording { background: var(--rec); box-shadow: 0 18px 50px -12px rgba(255,77,109,.8); }
+  .rec-btn.recording .halo { border-color: rgba(255,77,109,.5); animation: pulse 1.6s ease-out infinite; }
+  .rec-btn.recording .halo.h2 { animation-delay: .5s; }
+  @keyframes pulse { 0% { transform: scale(.9); opacity: 1; } 100% { transform: scale(1.35); opacity: 0; } }
+  .rec-label { margin-top: 26px; font-weight: 600; }
+  .rec-sub { color: var(--muted); font-size: 14px; margin-top: 2px; }
+  .rec-time { font: 600 30px/1 var(--mono); margin-top: 22px; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+  .wave { width: 100%; height: 56px; display: block; margin-top: 14px; }
+
+  .or { display: flex; align-items: center; gap: 12px; color: var(--dim); font: 600 11.5px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; margin: 26px 0 18px; }
+  .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+  .import {
+    width: 100%; display: flex; align-items: center; gap: 14px; text-align: left;
+    padding: 14px; border-radius: var(--r-md); border: 1px dashed var(--line-2); background: rgba(255,255,255,.02);
+    transition: border-color .15s, background .15s;
+  }
+  .import:hover, .import.over { border-color: var(--a2); background: rgba(255,154,46,.06); }
+  .import strong { display: block; font-size: 15.5px; }
+  .import span { color: var(--muted); font-size: 13.5px; }
+  .ico {
+    width: 42px; height: 42px; border-radius: 12px; flex: none; display: grid; place-items: center;
+    background: var(--surface-2); border: 1px solid var(--line);
+  }
+  .ico svg { width: 20px; height: 20px; }
+  .chev { margin-left: auto; color: var(--dim); width: 18px; height: 18px; flex: none; }
+
+  .file-chip {
+    display: flex; align-items: center; gap: 12px; margin-top: 14px; text-align: left;
+    padding: 12px 12px 12px 14px; border-radius: var(--r-md);
+    background: linear-gradient(135deg, rgba(59,123,255,.16), rgba(255,154,46,.10));
+    border: 1px solid rgba(59,123,255,.35);
+    animation: rise .25s ease;
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .fc-body { min-width: 0; flex: 1; }
+  .fc-body strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px; }
+  .fc-body span { color: var(--muted); font-size: 13px; }
+  .fc-body a { color: var(--a2); font-size: 13px; margin-left: 8px; text-decoration: none; }
+  .icon-btn { width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center; flex: none; }
+  .icon-btn svg { width: 16px; height: 16px; }
+
+  /* ---------- Réglages ---------- */
+  .field + .field { margin-top: 20px; }
+  .segmented {
+    display: grid; grid-template-columns: repeat(var(--n, 2), 1fr); gap: 4px; padding: 4px;
+    border-radius: 14px; background: rgba(0,0,0,.35); border: 1px solid var(--line);
+  }
+  .seg-btn {
+    border: 0; background: transparent; border-radius: 10px; padding: 10px 6px; color: var(--muted);
+    display: flex; flex-direction: column; align-items: center; gap: 2px; transition: background .2s, color .2s;
+  }
+  .seg-btn strong { font-size: 14.5px; }
+  .seg-btn small { font: 500 11px/1.2 var(--mono); color: var(--dim); }
+  .seg-btn[aria-checked="true"] {
+    color: var(--ink);
+    background: linear-gradient(135deg, rgba(59,123,255,.30), rgba(255,154,46,.18));
+    box-shadow: inset 0 0 0 1px rgba(59,123,255,.55), 0 8px 22px -10px rgba(59,123,255,.8);
+  }
+  .seg-btn[aria-checked="true"] small { color: var(--a2); }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 9px; }
+  .select-wrap { position: relative; }
+  .select-wrap::after {
+    content: ""; position: absolute; right: 16px; top: 50%; width: 8px; height: 8px; margin-top: -6px;
+    border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); pointer-events: none;
+  }
   select {
-    width: 100%; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--line);
-    background: var(--card); color: var(--ink); font: inherit;
+    width: 100%; appearance: none; -webkit-appearance: none; padding: 13px 40px 13px 14px; border-radius: 12px;
+    border: 1px solid var(--line); background: rgba(0,0,0,.35); color: var(--ink); font: inherit; font-size: 16px;
   }
-  .hint { color: var(--muted); font-size: 13px; margin-top: 6px; }
-  button {
-    font: inherit; font-weight: 600; border-radius: 9px; padding: 11px 18px;
-    border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer;
+  select option { background: #0c1633; }
+
+  /* ---------- Boutons principaux ---------- */
+  .cta {
+    width: 100%; border: 0; border-radius: 16px; padding: 17px 20px; font-size: 17px; font-weight: 700;
+    background: var(--grad-warm); color: #1a0e02; display: flex; align-items: center; justify-content: center; gap: 10px;
+    box-shadow: 0 14px 40px -14px rgba(255,154,46,.7); transition: transform .15s, opacity .2s, filter .2s;
   }
-  button:hover:not(:disabled) { border-color: var(--accent); }
-  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-  button:disabled { opacity: .45; cursor: not-allowed; }
-  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 20px; }
-  .bar { height: 10px; background: var(--line); border-radius: 99px; overflow: hidden; margin: 12px 0 8px; }
-  .bar > div { height: 100%; width: 0; background: var(--accent); transition: width .4s; }
-  .bar.indet > div { width: 30%; animation: slide 1.2s ease-in-out infinite; }
-  @keyframes slide { 0% { margin-left: -30%; } 100% { margin-left: 100%; } }
-  .stat { display: flex; justify-content: space-between; color: var(--muted); font-size: 14px; gap: 10px; flex-wrap: wrap; }
-  #statusText { font-weight: 600; }
-  .text {
-    white-space: pre-wrap; max-height: 460px; overflow: auto; padding: 16px;
-    border: 1px solid var(--line); border-radius: 10px; background: var(--bg);
-    font-size: 15.5px; line-height: 1.65;
+  .cta svg { width: 20px; height: 20px; }
+  .cta:active:not(:disabled) { transform: scale(.985); }
+  .cta:disabled { opacity: .35; box-shadow: none; filter: grayscale(.4); }
+  .cta.secondary { background: var(--surface-2); color: var(--ink); border: 1px solid var(--line-2); box-shadow: none; }
+  .ghost { border: 1px solid var(--line-2); background: transparent; border-radius: 12px; padding: 11px 18px; font-weight: 600; color: var(--muted); }
+
+  /* ---------- Transcription en cours ---------- */
+  .work { text-align: center; padding-top: 30px; }
+  .ring-wrap { position: relative; width: 168px; height: 168px; margin: 0 auto; }
+  .pring { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .pring circle { fill: none; stroke-width: 9; }
+  .pring .track { stroke: rgba(255,255,255,.07); }
+  .pring .bar { stroke: url(#g); stroke-linecap: round; transition: stroke-dashoffset .5s ease; filter: drop-shadow(0 0 8px rgba(255,154,46,.45)); }
+  .ring-wrap.indet .pring { animation: spin 1.1s linear infinite; }
+  @keyframes spin { to { transform: rotate(270deg); } }
+  .ring-center { position: absolute; inset: 0; display: grid; place-content: center; }
+  #pct { font: 700 36px/1 var(--mono); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  #stageLabel { color: var(--muted); font-size: 12.5px; margin-top: 6px; font-family: var(--mono); text-transform: uppercase; letter-spacing: .08em; }
+  .steps { list-style: none; display: flex; justify-content: center; gap: 6px; padding: 0; margin: 22px 0 0; flex-wrap: wrap; }
+  .steps li {
+    font: 600 11.5px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--dim);
+    padding: 7px 10px; border-radius: 99px; border: 1px solid var(--line); display: flex; align-items: center; gap: 6px;
   }
-  .seg { margin: 0 0 6px; }
-  .ts { color: var(--accent); font-variant-numeric: tabular-nums; font-size: 13px; margin-right: 8px; }
-  .toggle { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); margin-bottom: 10px; }
-  .toggle input { margin: 0; }
-  .ok { color: var(--ok); } .err { color: var(--err); }
-  .hidden { display: none; }
-  footer { color: var(--muted); font-size: 13px; text-align: center; margin-top: 24px; }
+  .steps li::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .6; }
+  .steps li.active { color: var(--a2); border-color: rgba(255,154,46,.4); background: rgba(255,154,46,.07); }
+  .steps li.active::before { animation: blink 1s infinite; opacity: 1; }
+  .steps li.done { color: var(--ok); border-color: rgba(52,211,153,.3); }
+  @keyframes blink { 50% { opacity: .15; } }
+  .status { font-weight: 600; margin-top: 18px; }
+  .status.err { color: var(--err); }
+  .stats { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; color: var(--muted); font: 500 13px/1.4 var(--mono); margin-top: 6px; min-height: 18px; }
+  .live {
+    text-align: left; margin-top: 20px; max-height: 220px; overflow: auto; padding: 14px 16px; border-radius: var(--r-md);
+    background: rgba(0,0,0,.35); border: 1px solid var(--line); font-size: 15px; line-height: 1.6; color: #d9dcf0;
+  }
+  .live:empty { display: none; }
+  .live::after { content: "▍"; color: var(--a2); animation: blink 1s infinite; margin-left: 2px; }
+  .note { color: var(--dim); font-size: 13px; margin: 16px 0 14px; }
+
+  /* ---------- Résultat ---------- */
+  .result-head { display: flex; align-items: center; gap: 14px; margin: 22px 2px 16px; }
+  .badge-ok { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; flex: none; background: rgba(52,211,153,.12); border: 1px solid rgba(52,211,153,.35); color: var(--ok); }
+  .badge-ok svg { width: 22px; height: 22px; }
+  .result-head h2 { margin: 0; font-size: 21px; letter-spacing: -.02em; }
+  .result-head p { margin: 2px 0 0; color: var(--muted); font: 500 13px/1.4 var(--mono); }
+  .text-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .text-toolbar .label { margin: 0; }
+  .switch { display: inline-flex; align-items: center; gap: 9px; font-size: 13.5px; color: var(--muted); cursor: pointer; }
+  .switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .slider { width: 38px; height: 22px; border-radius: 99px; background: rgba(255,255,255,.12); position: relative; transition: background .2s; }
+  .slider::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .2s; }
+  .switch input:checked + .slider { background: var(--a1); }
+  .switch input:checked + .slider::after { transform: translateX(16px); }
+  .switch input:focus-visible + .slider { outline: 2px solid var(--a2); outline-offset: 2px; }
+  .text { white-space: pre-wrap; max-height: 52vh; overflow: auto; font-size: 16px; line-height: 1.7; color: #e3e6f7; }
+  .seg { margin: 0 0 10px; }
+  .ts { font: 600 12px/1 var(--mono); color: var(--a2); background: rgba(255,154,46,.1); padding: 3px 6px; border-radius: 6px; margin-right: 8px; vertical-align: 2px; }
+  .actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+  @media (max-width: 420px) { .actions { grid-template-columns: repeat(2, 1fr); } }
+  .tile {
+    border: 1px solid var(--line); background: var(--surface); border-radius: 16px; padding: 14px 8px;
+    display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); transition: border-color .15s, transform .15s;
+  }
+  .tile:hover:not(:disabled) { border-color: var(--line-2); }
+  .tile:active:not(:disabled) { transform: scale(.97); }
+  .tile:disabled { opacity: .35; }
+  .tile svg { width: 22px; height: 22px; color: var(--a2); }
+
+  /* ---------- FAQ / pied ---------- */
+  .faq { margin-top: 26px; padding: 6px 20px; }
+  details { border-bottom: 1px solid var(--line); }
+  details:last-child { border-bottom: 0; }
+  summary { list-style: none; cursor: pointer; padding: 16px 0; font-weight: 600; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; font: 400 22px/1 var(--mono); color: var(--dim); transition: transform .2s; }
+  details[open] summary::after { transform: rotate(45deg); }
+  details p { color: var(--muted); margin: 0 0 16px; font-size: 14.5px; }
+  footer { text-align: center; color: var(--dim); font-size: 13px; margin-top: 30px; }
+  footer a { color: var(--muted); }
+  .maker { display: inline-flex; align-items: center; gap: 14px; text-align: left; padding: 12px 20px 12px 12px; border-radius: 22px; border: 1px solid var(--line); background: var(--surface); }
+  .maker img { width: 76px; height: 76px; filter: drop-shadow(0 8px 22px rgba(255,154,46,.25)); }
+  .maker-by { display: block; font: 500 11px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .1em; color: var(--dim); }
+  .maker-name { display: block; font-size: 19px; font-weight: 800; color: var(--ink); letter-spacing: -.01em; }
+  .maker-name span { background: var(--grad-warm); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .maker-tag { display: block; color: var(--muted); font-size: 13px; }
+  .fine { margin: 14px 0 0; }
+
+  /* ---------- Notification (toast) ---------- */
+  .toast {
+    position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 60;
+    transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+    background: #0f1a3a; border: 1px solid var(--line-2); padding: 11px 16px; border-radius: 12px;
+    font-size: 14px; font-weight: 600; box-shadow: 0 16px 40px -12px rgba(0,0,0,.7); transition: opacity .25s, transform .25s;
+    max-width: calc(100% - 32px);
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* ---------- Fenêtre d'installation ---------- */
+  .sheet-backdrop {
+    position: fixed; inset: 0; z-index: 50; background: rgba(3,4,8,.62);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    display: flex; align-items: flex-end; justify-content: center; animation: fade .25s ease;
+  }
+  @keyframes fade { from { opacity: 0; } }
+  .sheet {
+    width: 100%; max-width: 480px; background: #0b1430; border: 1px solid var(--line-2); border-bottom: 0;
+    border-radius: 26px 26px 0 0; padding: 12px 22px calc(22px + env(safe-area-inset-bottom));
+    box-shadow: 0 -20px 60px -20px rgba(59,123,255,.45); animation: up .35s cubic-bezier(.2,.9,.3,1.1);
+  }
+  @keyframes up { from { transform: translateY(100%); } }
+  @media (min-width: 640px) {
+    .sheet-backdrop { align-items: center; }
+    .sheet { border-radius: 26px; border-bottom: 1px solid var(--line-2); padding-bottom: 22px; }
+  }
+  .grabber { width: 40px; height: 5px; border-radius: 99px; background: rgba(255,255,255,.18); margin: 0 auto 18px; }
+  .sheet-head { display: flex; align-items: center; gap: 14px; }
+  .sheet-head img { width: 60px; height: 60px; border-radius: 16px; box-shadow: 0 10px 30px -10px rgba(59,123,255,.8); }
+  .sheet h2 { margin: 0; font-size: 20px; letter-spacing: -.02em; }
+  .sheet-head p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+  .perks { list-style: none; padding: 0; margin: 18px 0 20px; display: grid; gap: 10px; }
+  .perks li { display: flex; gap: 10px; align-items: center; color: #d6d9ec; font-size: 14.5px; }
+  .perks svg { width: 18px; height: 18px; color: var(--ok); flex: none; }
+  .howto { margin: 18px 0 20px; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 12px; }
+  .howto li { counter-increment: s; display: flex; gap: 12px; align-items: center; font-size: 15px; color: #d6d9ec; }
+  .howto li::before {
+    content: counter(s); width: 28px; height: 28px; flex: none; border-radius: 50%; display: grid; place-items: center;
+    font: 700 13px/1 var(--mono); background: var(--surface-2); border: 1px solid var(--line-2); color: var(--a2);
+  }
+  .howto .kbd { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 7px; background: var(--surface-2); border: 1px solid var(--line-2); font-weight: 600; }
+  .howto .kbd svg { width: 15px; height: 15px; }
+  .sheet-actions { display: grid; gap: 10px; }
+  .later { border: 0; background: none; color: var(--muted); font-weight: 600; padding: 12px; }
+
+  .unsupported { color: var(--err); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
 </style>
 </head>
 <body>
-<main>
-  <h1>Transcription audio</h1>
-  <p class="sub">Gratuit, sans limite et 100&nbsp;% local&nbsp;: vos fichiers ne quittent pas cet ordinateur.</p>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b7bff"/><stop offset="1" stop-color="#ffb627"/></linearGradient>
+    <symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4M8 21h8"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="3" fill="currentColor"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h1M7 8v8M11 5v14M15 9v6M19 7v10M22 12h-1"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
+    <symbol id="i-cc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 10.5a2 2 0 1 0 0 3M16.5 10.5a2 2 0 1 0 0 3"/></symbol>
+    <symbol id="i-install" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></symbol>
+  </defs>
+</svg>
 
-  <div class="card hidden err" id="offline">
-    L'outil s'est arrêté (page restée inactive). Relancez-le avec l'icône <strong>Transcription Audio</strong>,
-    puis rechargez cette page.
+<div class="wrap">
+  <header class="topbar">
+    <div class="brand">
+      <img class="logo" src="/static/icon-192.png" alt="">
+      <span class="brand-txt"><span class="brand-name">Nova<span>Transcription</span></span><span class="brand-by">par Afrik Novatech · version ordinateur</span></span>
+    </div>
+  </header>
+
+  <div class="card hidden" id="offline" style="border-color:rgba(251,113,133,.45)">
+    <strong style="color:var(--err)">L'outil s'est arrêté</strong>
+    <p style="margin:6px 0 0;color:var(--muted)">La page est restée inactive. Relancez <strong>NovaTranscription</strong> avec son icône, puis rechargez cette page.</p>
   </div>
 
-  <section class="card" id="setup">
-    <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choisir un fichier audio">
-      <strong>Glissez un fichier audio ici</strong>
-      <span class="muted">ou cliquez pour le choisir — mp3, m4a, wav, ogg, flac, mp4, mov…</span>
-      <div class="file" id="fileName"></div>
+  <!-- ===== Accueil ===== -->
+  <section id="viewHome">
+    <div class="hero">
+      <span class="eyebrow"><span class="live-dot"></span>IA locale · 100&nbsp;% privée</span>
+      <h1>Votre voix,<br><span class="grad-text">en texte.</span></h1>
+      <p>Gratuit, illimité, sans compte. L'audio est traité sur cet ordinateur et n'est jamais envoyé sur Internet.</p>
     </div>
-    <input type="file" id="fileInput" accept="audio/*,video/*,.m4a,.mp3,.wav,.ogg,.opus,.flac,.aac,.wma,.mp4,.mov,.mkv,.webm" hidden>
 
-    <div class="opts">
-      <div>
-        <label for="model">Qualité</label>
-        <select id="model">
-          <option value="base">Rapide (moins précis)</option>
-          <option value="small" selected>Équilibrée (recommandé)</option>
-          <option value="medium">Précise (plus lent)</option>
-        </select>
+    <div class="card studio">
+      <button id="rec" class="rec-btn" type="button" aria-label="Démarrer l'enregistrement">
+        <span class="halo"></span><span class="halo h2"></span>
+        <svg id="recIcon" style="color:#fff"><use href="#i-mic"/></svg>
+      </button>
+      <div id="recIdle">
+        <div class="rec-label">Cliquez pour enregistrer</div>
+        <div class="rec-sub">Réunion, cours, note vocale…</div>
+      </div>
+      <div id="recLive" class="hidden">
+        <div class="rec-time" id="recTime">0:00</div>
+        <canvas id="wave" class="wave" aria-hidden="true"></canvas>
+        <div class="rec-sub">Cliquez sur le bouton pour arrêter</div>
+      </div>
+
+      <div class="or">ou</div>
+
+      <button id="drop" class="import" type="button">
+        <span class="ico"><svg><use href="#i-upload"/></svg></span>
+        <span><strong>Importer un fichier</strong><span>mp3, m4a, wav, vidéo… ou glissez-le ici</span></span>
+        <svg class="chev"><use href="#i-chev"/></svg>
+      </button>
+      <input type="file" id="fileInput" accept="audio/*,video/*,.m4a,.mp3,.wav,.ogg,.opus,.flac,.aac,.wma,.mp4,.mov,.mkv,.webm" hidden>
+
+      <div id="fileChip" class="file-chip hidden">
+        <span class="ico"><svg style="color:var(--a2)"><use href="#i-wave"/></svg></span>
+        <div class="fc-body"><strong id="fileName"></strong><span id="fileMeta"></span><a id="keepRec" class="hidden">Garder l'audio</a></div>
+        <button id="clearFile" class="icon-btn" type="button" aria-label="Retirer le fichier"><svg><use href="#i-x"/></svg></button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="field">
+        <span class="label" id="qualityLabel">Qualité</span>
+        <div id="quality" class="segmented" role="radiogroup" aria-labelledby="qualityLabel" style="--n:3"></div>
         <div class="hint" id="modelHint"></div>
       </div>
-      <div>
-        <label for="language">Langue de l'audio</label>
-        <select id="language">
-          <option value="fr" selected>Français</option>
-          <option value="auto">Détection automatique</option>
-          <option value="en">Anglais</option>
-          <option value="es">Espagnol</option>
-          <option value="de">Allemand</option>
-          <option value="it">Italien</option>
-          <option value="pt">Portugais</option>
-          <option value="nl">Néerlandais</option>
-          <option value="ar">Arabe</option>
-        </select>
-        <div class="hint">Choisir la langue est plus fiable que la détection automatique.</div>
+      <div class="field">
+        <label class="label" for="language">Langue de l'audio</label>
+        <div class="select-wrap">
+          <select id="language">
+            <option value="fr" selected>Français</option>
+            <option value="auto">Détection automatique</option>
+            <option value="en">Anglais</option>
+            <option value="es">Espagnol</option>
+            <option value="de">Allemand</option>
+            <option value="it">Italien</option>
+            <option value="pt">Portugais</option>
+            <option value="nl">Néerlandais</option>
+            <option value="ar">Arabe</option>
+          </select>
+        </div>
       </div>
     </div>
 
-    <div class="row">
-      <button class="primary" id="go" disabled>Transcrire</button>
+    <button id="go" class="cta" type="button" disabled><svg><use href="#i-spark"/></svg>Lancer la transcription</button>
+  </section>
+
+  <!-- ===== Transcription en cours ===== -->
+  <section id="viewWork" class="hidden">
+    <div class="card work" style="margin-top:18px">
+      <div class="ring-wrap" id="ringWrap">
+        <svg class="pring" viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="track" cx="60" cy="60" r="52"/>
+          <circle class="bar" id="ringBar" cx="60" cy="60" r="52" stroke-dasharray="326.73" stroke-dashoffset="326.73"/>
+        </svg>
+        <div class="ring-center"><div id="pct">0%</div><div id="stageLabel">Préparation</div></div>
+      </div>
+      <ol class="steps">
+        <li data-step="send">Envoi</li>
+        <li data-step="model">Modèle</li>
+        <li data-step="asr">Transcription</li>
+      </ol>
+      <div id="statusText" class="status" role="status">Préparation…</div>
+      <div class="stats"><span id="timing"></span><span id="eta"></span></div>
+      <div id="liveText" class="live" aria-live="polite"></div>
+      <p class="note">Laissez cette page ouverte jusqu'à la fin.</p>
+      <button id="cancel" class="ghost" type="button">Annuler</button>
     </div>
   </section>
 
-  <section class="card hidden" id="progress">
-    <div class="stat"><span id="statusText">Préparation…</span><span id="pct"></span></div>
-    <div class="bar" id="bar"><div></div></div>
-    <div class="stat"><span id="timing"></span><span id="eta"></span></div>
-    <div class="row"><button id="cancel">Annuler</button></div>
+  <!-- ===== Résultat ===== -->
+  <section id="viewResult" class="hidden">
+    <div class="result-head">
+      <div class="badge-ok"><svg><use href="#i-check"/></svg></div>
+      <div><h2 id="resultTitle">Transcription terminée</h2><p id="resultMeta"></p></div>
+    </div>
+    <div class="card">
+      <div class="text-toolbar">
+        <span class="label">Texte</span>
+        <label class="switch"><input type="checkbox" id="showTs"><span class="slider"></span>Minutage</label>
+      </div>
+      <div id="text" class="text"></div>
+    </div>
+    <div class="actions">
+      <button id="copy" class="tile" type="button"><svg><use href="#i-copy"/></svg>Copier</button>
+      <button id="share" class="tile" type="button"><svg><use href="#i-share"/></svg>Partager</button>
+      <button id="dlTxt" class="tile" type="button"><svg><use href="#i-doc"/></svg>Texte .txt</button>
+      <button id="dlSrt" class="tile" type="button"><svg><use href="#i-cc"/></svg>Sous-titres</button>
+    </div>
+    <button id="again" class="cta secondary" type="button">Nouvelle transcription</button>
   </section>
 
-  <section class="card hidden" id="result">
-    <div class="toggle">
-      <input type="checkbox" id="showTs"><label for="showTs" style="margin:0;font-weight:400">Afficher les minutages</label>
+  <footer>
+    <div class="maker">
+      <img src="/static/logo-afrik-novatech.png" alt="Logo Afrik Novatech" width="76" height="76">
+      <div>
+        <span class="maker-by">Une solution</span>
+        <strong class="maker-name">Afrik <span>Novatech</span></strong>
+        <span class="maker-tag">Solutions numériques</span>
+      </div>
     </div>
-    <div class="text" id="text" aria-live="polite"></div>
-    <div class="row" id="actions">
-      <button id="copy">Copier le texte</button>
-      <button id="dlTxt">Télécharger .txt</button>
-      <button id="dlSrt">Télécharger .srt (sous-titres)</button>
-      <button id="again">Nouvelle transcription</button>
-      <span id="copied" class="ok hidden">Copié&nbsp;!</span>
-    </div>
-  </section>
+    <p class="fine">Moteur : Whisper (open source), exécuté sur cet ordinateur.</p>
+  </footer>
+</div>
 
-  <footer>Moteur&nbsp;: Whisper (open source), exécuté sur cet ordinateur.</footer>
-</main>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script>
 const $ = (id) => document.getElementById(id);
-const hints = {
-  base: "Le plus rapide. Correct pour un audio très clair.",
-  small: "Bon compromis vitesse / précision.",
-  medium: "Meilleure précision, mais nettement plus lent et plus gourmand en mémoire.",
-};
-let file = null, jobId = null, segments = [], timer = null;
 
-// Mémorise les choix d'une fois sur l'autre.
-for (const id of ["model", "language"]) {
-  const saved = localStorage.getItem("tr_" + id);
-  if (saved && [...$(id).options].some(o => o.value === saved)) $(id).value = saved;
-  $(id).addEventListener("change", () => { localStorage.setItem("tr_" + id, $(id).value); showHint(); });
+// ---------- Qualité ----------
+const MODELS = [
+  ["base", "Rapide", "≈ 150 Mo", "Le plus rapide. Correct pour un audio très clair."],
+  ["small", "Équilibrée", "≈ 500 Mo", "Bon compromis vitesse / précision (recommandé)."],
+  ["medium", "Précise", "≈ 1,5 Go", "Meilleure précision, mais nettement plus lent et plus gourmand en mémoire."],
+];
+let model = localStorage.getItem("tr_model");
+if (!MODELS.some(([v]) => v === model)) model = "small";
+for (const [v, name, size] of MODELS) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "seg-btn"; b.dataset.value = v; b.setAttribute("role", "radio");
+  const s = document.createElement("strong"); s.textContent = name;
+  const m = document.createElement("small"); m.textContent = size;
+  b.append(s, m);
+  b.addEventListener("click", () => selectModel(v));
+  $("quality").append(b);
 }
-function showHint() { $("modelHint").textContent = hints[$("model").value]; }
-showHint();
+function selectModel(v) {
+  model = v;
+  localStorage.setItem("tr_model", v);
+  for (const b of $("quality").children) b.setAttribute("aria-checked", String(b.dataset.value === v));
+  $("modelHint").textContent = MODELS.find(([x]) => x === v)[3];
+}
+selectModel(model);
 
+const savedLang = localStorage.getItem("tr_language");
+if (savedLang && [...$("language").options].some((o) => o.value === savedLang)) $("language").value = savedLang;
+$("language").addEventListener("change", () => localStorage.setItem("tr_language", $("language").value));
+
+// ---------- Fichier ----------
+let file = null;
 function pick(f) {
   if (!f) return;
   file = f;
-  $("fileName").textContent = f.name + "  (" + (f.size / 1048576).toFixed(1) + " Mo)";
+  $("fileName").textContent = f.name;
+  $("fileMeta").textContent = (f.size / 1048576).toFixed(1).replace(".", ",") + " Mo";
+  const keep = $("keepRec");
+  if (f.fromRecording) { keep.href = URL.createObjectURL(f); keep.download = f.name; keep.classList.remove("hidden"); }
+  else keep.classList.add("hidden");
+  $("fileChip").classList.remove("hidden");
   $("go").disabled = false;
 }
+function clearFile() {
+  file = null; $("fileInput").value = "";
+  $("fileChip").classList.add("hidden"); $("go").disabled = true;
+}
 $("drop").addEventListener("click", () => $("fileInput").click());
-$("drop").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("fileInput").click(); } });
 $("fileInput").addEventListener("change", (e) => pick(e.target.files[0]));
-for (const ev of ["dragenter", "dragover"]) $("drop").addEventListener(ev, (e) => { e.preventDefault(); $("drop").classList.add("over"); });
-for (const ev of ["dragleave", "drop"]) $("drop").addEventListener(ev, (e) => { e.preventDefault(); $("drop").classList.remove("over"); });
-$("drop").addEventListener("drop", (e) => pick(e.dataTransfer.files[0]));
+$("clearFile").addEventListener("click", clearFile);
+for (const ev of ["dragenter", "dragover"]) document.addEventListener(ev, (e) => { e.preventDefault(); $("drop").classList.add("over"); });
+for (const ev of ["dragleave", "drop"]) document.addEventListener(ev, (e) => { e.preventDefault(); $("drop").classList.remove("over"); });
+document.addEventListener("drop", (e) => { if (!$("viewHome").classList.contains("hidden")) pick(e.dataTransfer.files[0]); });
 
+// ---------- Enregistrement ----------
+let recorder = null, recStart = 0, recTimer = null, recCtx = null, raf = null, levels = [];
+function drawWave(an) {
+  const c = $("wave"), dpr = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  c.width = w * dpr; c.height = h * dpr;
+  const ctx = c.getContext("2d"), buf = new Float32Array(an.fftSize), bars = Math.max(24, Math.floor(w / 6));
+  const g = ctx.createLinearGradient(0, 0, w * dpr, 0); g.addColorStop(0, "#3b7bff"); g.addColorStop(1, "#ffb627");
+  const step = () => {
+    an.getFloatTimeDomainData(buf);
+    let sum = 0; for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+    levels.push(Math.min(1, Math.sqrt(sum / buf.length) * 6)); if (levels.length > bars) levels.shift();
+    ctx.clearRect(0, 0, c.width, c.height); ctx.fillStyle = g;
+    const bw = (w * dpr) / bars;
+    levels.forEach((v, i) => {
+      const bh = Math.max(0.04, v) * h * dpr * 0.9, x = (bars - levels.length + i) * bw;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(x + bw * .2, (h * dpr - bh) / 2, bw * .6, bh, bw * .3) : ctx.rect(x + bw * .2, (h * dpr - bh) / 2, bw * .6, bh);
+      ctx.fill();
+    });
+    raf = requestAnimationFrame(step);
+  };
+  step();
+}
+function setRecUI(on) {
+  $("rec").classList.toggle("recording", on);
+  $("rec").setAttribute("aria-label", on ? "Arrêter l'enregistrement" : "Démarrer l'enregistrement");
+  $("recIcon").innerHTML = `<use href="#i-${on ? "stop" : "mic"}"/>`;
+  $("recIdle").classList.toggle("hidden", on);
+  $("recLive").classList.toggle("hidden", !on);
+}
+$("rec").addEventListener("click", async () => {
+  if (recorder) return recorder.stop();
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch { return toast("Accès au micro refusé ou indisponible"); }
+  const chunks = [];
+  recorder = new MediaRecorder(stream);
+  recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  recorder.onstop = () => {
+    stream.getTracks().forEach((t) => t.stop());
+    clearInterval(recTimer); cancelAnimationFrame(raf);
+    if (recCtx) { recCtx.close(); recCtx = null; }
+    const type = recorder.mimeType || "audio/webm";
+    const ext = type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
+    const d = new Date(), p2 = (n) => String(n).padStart(2, "0");
+    const f = new File(chunks, `enregistrement_${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}_${p2(d.getHours())}h${p2(d.getMinutes())}.${ext}`, { type });
+    f.fromRecording = true;
+    recorder = null; setRecUI(false); pick(f);
+  };
+  recorder.start(1000);
+  recStart = Date.now(); levels = []; setRecUI(true); $("recTime").textContent = "0:00";
+  recTimer = setInterval(() => { $("recTime").textContent = fmt((Date.now() - recStart) / 1000); }, 250);
+  try {
+    recCtx = new AudioContext();
+    const an = recCtx.createAnalyser(); an.fftSize = 1024;
+    recCtx.createMediaStreamSource(stream).connect(an);
+    drawWave(an);
+  } catch {}
+});
+if (!window.MediaRecorder || !navigator.mediaDevices) {
+  for (const id of ["rec", "recIdle"]) $(id).classList.add("hidden");
+  document.querySelector(".or").classList.add("hidden");
+}
+
+// ---------- Vues ----------
+function show(v) { for (const x of ["viewHome", "viewWork", "viewResult"]) $(x).classList.toggle("hidden", x !== v); scrollTo({ top: 0, behavior: "smooth" }); }
+const RING = 326.73;
+function setRing(p) {
+  const w = $("ringWrap");
+  if (p === null) { w.classList.add("indet"); $("ringBar").style.strokeDashoffset = RING * .75; $("pct").textContent = "…"; return; }
+  w.classList.remove("indet"); $("ringBar").style.strokeDashoffset = RING * (1 - p); $("pct").textContent = Math.floor(p * 100) + "%";
+}
+const STEPS = ["send", "model", "asr"];
+function setStep(step, label) {
+  const idx = STEPS.indexOf(step);
+  for (const li of document.querySelectorAll(".steps li")) {
+    const i = STEPS.indexOf(li.dataset.step);
+    li.classList.toggle("done", i < idx); li.classList.toggle("active", i === idx);
+  }
+  $("stageLabel").textContent = label;
+}
+function setStatus(t, err) { $("statusText").textContent = t; $("statusText").classList.toggle("err", !!err); }
 function fmt(t) {
   t = Math.max(0, Math.round(t));
   const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
   return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0");
 }
 
-function render() {
-  const showTs = $("showTs").checked;
-  const box = $("text");
-  box.textContent = "";
-  if (showTs) {
-    for (const s of segments) {
-      const p = document.createElement("p"); p.className = "seg";
-      const ts = document.createElement("span"); ts.className = "ts"; ts.textContent = fmt(s.start);
-      p.append(ts, document.createTextNode(s.text));
-      box.append(p);
-    }
-  } else {
-    box.textContent = plainText();
-  }
-  box.scrollTop = box.scrollHeight;
-}
-function plainText() {
-  let out = "", last = null;
-  for (const s of segments) {
-    if (out) out += (last !== null && s.start - last > 1.5) ? "\n\n" : " ";
-    out += s.text; last = s.end;
-  }
-  return out;
-}
-$("showTs").addEventListener("change", render);
+// ---------- Transcription (serveur local) ----------
+let jobId = null, segments = [], timer = null, running = false, duration = 0, elapsed = 0;
 
-function setStatus(text, cls) {
-  $("statusText").textContent = text;
-  $("statusText").className = cls || "";
-}
-
-$("go").addEventListener("click", async () => {
+$("go").addEventListener("click", () => {
   if (!file) return;
-  segments = [];
-  $("go").disabled = true;
-  $("setup").classList.add("hidden");
-  $("progress").classList.remove("hidden");
-  $("result").classList.remove("hidden");
-  $("actions").classList.add("hidden");
-  $("cancel").disabled = false;
-  $("text").textContent = "";
-  $("bar").classList.add("indet");
-  $("pct").textContent = ""; $("timing").textContent = ""; $("eta").textContent = "";
-  setStatus("Envoi du fichier…");
+  running = true; segments = []; jobId = null;
+  show("viewWork");
+  $("liveText").textContent = ""; $("timing").textContent = $("eta").textContent = "";
+  $("cancel").textContent = "Annuler";
+  setStep("send", "Envoi"); setRing(0); setStatus("Envoi du fichier…");
 
   const fd = new FormData();
-  fd.append("file", file);
-  fd.append("model", $("model").value);
-  fd.append("language", $("language").value);
-  try {
-    const r = await fetch("/api/transcribe", { method: "POST", body: fd });
-    const j = await r.json();
-    if (!r.ok) throw new Error(j.error || "Erreur");
+  fd.append("file", file); fd.append("model", model); fd.append("language", $("language").value);
+  const xhr = new XMLHttpRequest();
+  xhr.open("POST", "/api/transcribe");
+  xhr.upload.onprogress = (e) => { if (e.lengthComputable && running) setRing(e.loaded / e.total); };
+  xhr.onload = () => {
+    let j = {};
+    try { j = JSON.parse(xhr.responseText); } catch {}
+    if (xhr.status !== 200 || !j.id) return fail("Erreur : " + (j.error || "envoi impossible"));
     jobId = j.id;
-    poll();
-  } catch (e) {
-    finish("Erreur : " + e.message, "err");
-  }
+    if (running) poll(); else fetch(`/api/cancel/${jobId}`, { method: "POST" });
+  };
+  xhr.onerror = () => fail("Le serveur ne répond pas. L'outil a-t-il été arrêté ?");
+  xhr.send(fd);
 });
 
 async function poll() {
   clearTimeout(timer);
+  if (!running) return;
   let j;
-  try {
-    const r = await fetch(`/api/status/${jobId}?since=${segments.length}`);
-    j = await r.json();
-  } catch (e) {
-    return finish("Le serveur ne répond plus. La fenêtre du lanceur a-t-elle été fermée ?", "err");
+  try { j = await (await fetch(`/api/status/${jobId}?since=${segments.length}`)).json(); }
+  catch { return fail("Le serveur ne répond plus. L'outil a-t-il été arrêté ?"); }
+  if (!running) return;
+  if (j.segments && j.segments.length) {
+    segments.push(...j.segments);
+    $("liveText").textContent = plainText();
+    $("liveText").scrollTop = $("liveText").scrollHeight;
   }
-  if (j.segments && j.segments.length) { segments.push(...j.segments); render(); }
-
-  if (j.status === "attente") setStatus("En attente…");
-  else if (j.status === "chargement")
-    setStatus(j.downloading
-      ? "Téléchargement du modèle (une seule fois, quelques minutes)…"
-      : "Chargement du modèle…");
-  else if (j.status === "transcription") {
-    $("bar").classList.remove("indet");
-    const p = j.progress || 0;
-    $("bar").firstElementChild.style.width = (p * 100).toFixed(1) + "%";
-    $("pct").textContent = Math.floor(p * 100) + " %";
-    setStatus("Transcription en cours…");
-    if (j.duration) $("timing").textContent = `Audio : ${fmt(j.duration)} · écoulé : ${fmt(j.elapsed || 0)}`;
-    if (p > 0.03 && j.elapsed) $("eta").textContent = "Reste environ " + fmt(j.elapsed * (1 - p) / p);
+  if (j.status === "attente" || j.status === "chargement") {
+    setStep("model", "Modèle"); setRing(null);
+    setStatus(j.downloading ? "Téléchargement du modèle — une seule fois" : (j.status === "attente" ? "En attente…" : "Chargement du modèle…"));
+  } else if (j.status === "transcription") {
+    setStep("asr", "Transcription");
+    const p = j.progress || 0; setRing(p); setStatus("Transcription en cours…");
+    if (j.duration) $("timing").textContent = `Audio ${fmt(j.duration)} · ${fmt(j.elapsed || 0)} écoulé`;
+    $("eta").textContent = p > 0.03 && p < 1 && j.elapsed ? "≈ " + fmt(j.elapsed * (1 - p) / p) + " restant" : "";
   }
-
-  if (j.status === "termine") {
-    $("bar").classList.remove("indet");
-    $("bar").firstElementChild.style.width = "100%";
-    $("pct").textContent = "100 %";
-    $("eta").textContent = "";
-    if (j.duration) $("timing").textContent = `Audio : ${fmt(j.duration)} · transcrit en ${fmt(j.elapsed || 0)}`;
-    return finish(segments.length ? "Terminé" : "Terminé — aucune parole détectée", "ok");
-  }
-  if (j.status === "annule") return finish("Annulé", "");
-  if (j.status === "erreur" || j.error) return finish("Erreur : " + (j.error || "inconnue"), "err");
+  if (j.status === "termine") { duration = j.duration || 0; elapsed = j.elapsed || 0; return complete(); }
+  if (j.status === "annule") return;
+  if (j.status === "erreur" || j.error) return fail("Erreur : " + (j.error || "inconnue"));
   timer = setTimeout(poll, 1000);
 }
 
-function finish(msg, cls) {
-  setStatus(msg, cls);
-  $("bar").classList.remove("indet");
-  $("cancel").disabled = true;
-  $("actions").classList.remove("hidden");
-  const has = segments.length > 0;
-  for (const id of ["copy", "dlTxt", "dlSrt"]) $(id).disabled = !has || !jobId;
-  render();
+function complete() {
+  running = false;
+  const words = plainText().split(/\s+/).filter(Boolean).length;
+  $("resultTitle").textContent = segments.length ? "Transcription terminée" : "Aucune parole détectée";
+  $("resultMeta").textContent = `${fmt(duration)} d'audio · ${words} mots · en ${fmt(elapsed)}`;
+  for (const id of ["copy", "share", "dlTxt", "dlSrt"]) $(id).disabled = segments.length === 0;
+  render(); show("viewResult");
 }
-
+function fail(msg) {
+  if (!running) return;
+  running = false;
+  setRing(0); $("pct").textContent = "!"; setStatus(msg, true); $("cancel").textContent = "Retour";
+}
 $("cancel").addEventListener("click", async () => {
-  $("cancel").disabled = true;
-  setStatus("Annulation…");
-  if (jobId) await fetch(`/api/cancel/${jobId}`, { method: "POST" });
+  if (running) {
+    running = false; clearTimeout(timer);
+    if (jobId) fetch(`/api/cancel/${jobId}`, { method: "POST" }).catch(() => {});
+    toast("Transcription annulée");
+  }
+  show("viewHome");
 });
 
+// ---------- Texte et exports ----------
+function plainText() {
+  let out = "", last = null;
+  for (const s of segments) { if (out) out += last !== null && s.start - last > 1.5 ? "\n\n" : " "; out += s.text; last = s.end; }
+  return out;
+}
+function render() {
+  const box = $("text"); box.textContent = "";
+  if ($("showTs").checked) {
+    for (const s of segments) {
+      const p = document.createElement("p"); p.className = "seg";
+      const ts = document.createElement("span"); ts.className = "ts"; ts.textContent = fmt(s.start);
+      p.append(ts, document.createTextNode(s.text)); box.append(p);
+    }
+  } else box.textContent = plainText();
+}
+$("showTs").addEventListener("change", render);
 $("copy").addEventListener("click", async () => {
   const txt = plainText();
   try { await navigator.clipboard.writeText(txt); }
   catch { const t = document.createElement("textarea"); t.value = txt; document.body.append(t); t.select(); document.execCommand("copy"); t.remove(); }
-  $("copied").classList.remove("hidden");
-  setTimeout(() => $("copied").classList.add("hidden"), 1500);
+  toast("Texte copié");
 });
-// Signale au serveur que la page est ouverte (sinon il s'arrête seul au bout de quelques minutes).
+if (navigator.share) $("share").addEventListener("click", () => navigator.share({ title: file ? file.name : "Transcription", text: plainText() }).catch(() => {}));
+else { $("share").classList.add("hidden"); document.querySelector(".actions").style.gridTemplateColumns = "repeat(3, 1fr)"; }
+$("dlTxt").addEventListener("click", () => { location.href = `/api/download/${jobId}/txt`; toast("Fichier .txt téléchargé"); });
+$("dlSrt").addEventListener("click", () => { location.href = `/api/download/${jobId}/srt`; toast("Fichier .srt téléchargé"); });
+$("again").addEventListener("click", () => { segments = []; jobId = null; clearFile(); show("viewHome"); });
+
+// ---------- Notifications ----------
+let toastTimer = null;
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+// ---------- Le serveur s'arrête seul si la page est fermée : on lui signale qu'elle est ouverte ----------
 async function heartbeat() {
-  try {
-    await fetch("/api/ping", { cache: "no-store" });
-    $("offline").classList.add("hidden");
-  } catch {
-    $("offline").classList.remove("hidden");
-  }
+  try { await fetch("/api/ping", { cache: "no-store" }); $("offline").classList.add("hidden"); }
+  catch { $("offline").classList.remove("hidden"); }
 }
 setInterval(heartbeat, 15000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) heartbeat(); });
-
-$("dlTxt").addEventListener("click", () => { location.href = `/api/download/${jobId}/txt`; });
-$("dlSrt").addEventListener("click", () => { location.href = `/api/download/${jobId}/srt`; });
-$("again").addEventListener("click", () => {
-  clearTimeout(timer);
-  jobId = null; segments = []; file = null;
-  $("fileInput").value = ""; $("fileName").textContent = "";
-  $("go").disabled = true;
-  $("progress").classList.add("hidden");
-  $("result").classList.add("hidden");
-  $("setup").classList.remove("hidden");
-});
 </script>
 </body>
 </html>

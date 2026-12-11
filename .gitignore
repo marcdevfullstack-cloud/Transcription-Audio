@@ -9,3 +9,7 @@ __pycache__/
 .DS_Store
 # Raccourcis Windows générés par Lancer-Windows.bat
 *.lnk
+# Espace de suivi : secrets locaux et données de test
+suivi/.dev.vars
+suivi/.wrangler/
+suivi/node_modules/

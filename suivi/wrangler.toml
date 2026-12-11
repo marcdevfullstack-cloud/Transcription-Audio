@@ -1,0 +1,16 @@
+# Espace de suivi NovaTranscription (Afrik Novatech) — Cloudflare Worker + base D1.
+name = "novatranscription-suivi"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# Seule la page publique de l'app peut envoyer des événements.
+ORIGINES_AUTORISEES = "https://marcdevfullstack-cloud.github.io"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "novatranscription-suivi"
+database_id = "007fe139-89db-4d42-8653-239be91b740d"
+
+# Le mot de passe du tableau de bord n'est jamais écrit ici : il est stocké chez
+# Cloudflare avec  npx wrangler secret put MOT_DE_PASSE

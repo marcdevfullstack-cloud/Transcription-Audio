@@ -1,18 +1,19 @@
-TRANSCRIPTION AUDIO — gratuit, illimité, 100 % local
-=====================================================
+NOVATRANSCRIPTION — par Afrik Novatech
+transcription audio gratuite, illimitée, 100 % locale
+=========================================
 
 Moteur : Whisper (open source). Vos fichiers audio ne quittent jamais l'ordinateur.
 
 
 SUR LE MAC
 ----------
-Double-cliquez sur l'app « Transcription Audio ».
+Double-cliquez sur l'app « NovaTranscription ».
 La page s'ouvre directement dans le navigateur, sans fenêtre Terminal.
 
 Astuce : glissez l'app dans le Dock pour l'avoir toujours sous la main
 (gardez-la dans ce dossier : le Dock garde juste un raccourci).
 
-Si macOS refuse de l'ouvrir : clic droit sur l'app > Ouvrir > Ouvrir.
+Si macOS bloque l'ouverture (« développeur non identifié ») : ouvrez Réglages Système > Confidentialité et sécurité, puis cliquez sur « Ouvrir quand même » en bas de la page.
 
 
 SUR LE PC WINDOWS (HP)
@@ -26,12 +27,12 @@ SUR LE PC WINDOWS (HP)
 
 3. La première fois seulement, double-cliquez sur « Lancer-Windows.bat ».
    L'installation prend quelques minutes (connexion Internet requise), puis
-   un raccourci « Transcription Audio » est créé sur le bureau.
+   un raccourci « NovaTranscription » est créé sur le bureau.
 
    Si Windows affiche « Windows a protégé votre ordinateur » :
    cliquez sur « Informations complémentaires » puis « Exécuter quand même ».
 
-4. Ensuite : double-cliquez sur le raccourci « Transcription Audio » du bureau.
+4. Ensuite : double-cliquez sur le raccourci « NovaTranscription » du bureau.
    La page s'ouvre directement, sans fenêtre noire.
 
 
