@@ -1,10 +1,37 @@
 # Transcription Audio
 
-Outil de transcription audio **gratuit, illimité et 100 % local**, pour Mac et Windows.
+Outil de transcription audio **gratuit, illimité et 100 % local**, sur téléphone (Android, iPhone) et sur ordinateur (Mac, Windows).
 
-Glissez un fichier audio dans la page et récupérez le texte. Tout se passe sur votre ordinateur : aucun abonnement, aucun compte, et vos fichiers ne sont jamais envoyés sur Internet.
+Choisissez un fichier audio ou enregistrez-vous, et récupérez le texte. Aucun abonnement, aucun compte, et votre audio n'est jamais envoyé sur Internet.
 
-Il repose sur [Whisper](https://github.com/openai/whisper), le modèle de reconnaissance vocale open source d'OpenAI, via [faster-whisper](https://github.com/SYSTRAN/faster-whisper).
+Il repose sur [Whisper](https://github.com/openai/whisper), le modèle de reconnaissance vocale open source d'OpenAI.
+
+Deux versions au choix :
+
+| | Version web | Version ordinateur |
+|---|---|---|
+| Appareils | téléphone, tablette, ordinateur | Mac, Windows |
+| Installation | aucune : une page à ouvrir | Python + un lanceur |
+| Où tourne Whisper | dans le navigateur | sur l'ordinateur ([faster-whisper](https://github.com/SYSTRAN/faster-whisper)) |
+| Vitesse | selon l'appareil | la plus rapide |
+
+## Version web (téléphone et ordinateur)
+
+**→ [marcdevfullstack-cloud.github.io/Transcription-Audio](https://marcdevfullstack-cloud.github.io/Transcription-Audio/)**
+
+- Fonctionne dans un navigateur récent : Chrome, Safari, Edge ou Firefox
+- Choix d'un fichier audio ou vidéo, ou **enregistrement direct au micro**
+- Le modèle Whisper est téléchargé une seule fois, puis gardé par le navigateur. Rapide : ≈ 80 Mo, Équilibrée : ≈ 250 Mo, Précise (ordinateur avec bonne carte graphique) : ≈ 1,6 Go
+- Utilise la carte graphique (WebGPU) quand elle est efficace, sinon tous les cœurs du processeur (WebAssembly)
+- Peut être ajoutée à l'écran d'accueil comme une app
+
+Pendant la transcription, gardez la page ouverte et l'écran allumé.
+
+Le code se trouve dans [`docs/`](docs/), publié avec GitHub Pages. Il utilise [Transformers.js](https://github.com/huggingface/transformers.js).
+
+## Version ordinateur
+
+La suite de ce document concerne la version ordinateur.
 
 ## Fonctionnalités
 
